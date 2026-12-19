@@ -30,18 +30,18 @@ function showToast(message, type = 'info', duration = 4000) {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
 
-  const icons = {
-    success: '✓',
-    error: '✕',
-    warning: '⚠',
-    info: 'ℹ'
+  const labels = {
+    success: 'Done',
+    error: 'Error',
+    warning: 'Note',
+    info: 'Info'
   };
 
   const colors = {
-    success: '#10b981',
-    error: '#ef4444',
-    warning: '#f59e0b',
-    info: '#0a66c2'
+    success: '#1e40af',
+    error: '#dc2626',
+    warning: '#b45309',
+    info: '#1e3a8a'
   };
 
   toast.innerHTML = `
@@ -59,17 +59,13 @@ function showToast(message, type = 'info', duration = 4000) {
       animation: slideIn 0.3s ease-out;
     ">
       <div style="
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        background: ${colors[type]};
-        color: white;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: ${colors[type]};
         flex-shrink: 0;
-      ">${icons[type]}</div>
+      ">${labels[type]}</div>
       <div style="
         flex: 1;
         font-size: 14px;
@@ -220,7 +216,7 @@ function showFieldError(fieldId, message) {
     field.parentElement.appendChild(errorMsg);
   }
 
-  errorMsg.innerHTML = `<span style="font-weight: 600;">⚠</span> ${message}`;
+  errorMsg.innerHTML = `<span style="font-weight: 700; color: #dc2626;">Error:</span> ${message}`;
 }
 
 function clearFieldError(fieldId) {
@@ -280,11 +276,11 @@ function setupValidation() {
 // ==========================================
 
 async function checkOnboarding() {
-  const { onboardingCompleted } = await chrome.storage.local.get(['onboardingCompleted']);
-
-  if (!onboardingCompleted) {
-    showOnboarding();
-  }
+  // Slim popup: never auto-show the onboarding overlay on open.
+  // Mark complete silently so it stays quiet for new installs too.
+  try {
+    await chrome.storage.local.set({ onboardingCompleted: true });
+  } catch (e) {}
 }
 
 function showOnboarding() {
@@ -315,8 +311,8 @@ function showOnboarding() {
       animation: scaleIn 0.3s ease-out;
     ">
       <div style="text-align: center; margin-bottom: 24px;">
-        <div style="font-size: 48px; margin-bottom: 12px;">🎉</div>
-        <h2 style="margin: 0 0 8px 0; color: #0a66c2; font-size: 24px;">Welcome to AutoApplyMax!</h2>
+        <p class="eyebrow" style="color: #1e40af; text-align: center;">Getting started</p>
+        <h2 style="margin: 4px 0 8px 0; color: #0f172a; font-size: 24px;">Welcome to Vita</h2>
         <p style="margin: 0; color: #64748b; font-size: 14px;">Let's get you started in 3 easy steps</p>
       </div>
 
@@ -326,7 +322,7 @@ function showOnboarding() {
             width: 32px;
             height: 32px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #0a66c2 0%, #378fe9 100%);
+            background: #1e40af;
             color: white;
             display: flex;
             align-items: center;
@@ -347,7 +343,7 @@ function showOnboarding() {
             width: 32px;
             height: 32px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #0a66c2 0%, #378fe9 100%);
+            background: #1e40af;
             color: white;
             display: flex;
             align-items: center;
@@ -368,7 +364,7 @@ function showOnboarding() {
             width: 32px;
             height: 32px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #0a66c2 0%, #378fe9 100%);
+            background: #1e40af;
             color: white;
             display: flex;
             align-items: center;
@@ -393,14 +389,14 @@ function showOnboarding() {
         border-left: 3px solid #f59e0b;
       ">
         <p style="margin: 0; font-size: 12px; color: #64748b; line-height: 1.5;">
-          <strong style="color: #92400e;">💡 Pro Tip:</strong> Open the browser console (F12) to see detailed logs while the bot is running
+          <strong style="color: #92400e;">Tip:</strong> Open the browser console (F12) to see detailed logs while the bot is running
         </p>
       </div>
 
       <button id="close-onboarding" style="
         width: 100%;
         padding: 12px;
-        background: linear-gradient(135deg, #0a66c2 0%, #378fe9 100%);
+        background: #1e40af;
         color: white;
         border: none;
         border-radius: 8px;

@@ -1,18 +1,18 @@
-# AutoApplyMax
+# Vita
 
 **The #1 AI-powered Chrome extension for automated job applications.** Auto-apply on LinkedIn Easy Apply + one-click autofill on Indeed, Glassdoor, WTTJ & any job site — with AI Resume Generation, Cover Letters, ATS Scoring & a full tracking Dashboard.
 
 <div align="center">
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20Free-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/autoapplymax/oeaobljpdipleeanlfjppmlokkajodbk)
-[![Website](https://img.shields.io/badge/Website-autoapplymax.com-0A66C2?style=for-the-badge&logo=google-chrome&logoColor=white)](https://www.autoapplymax.com)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20Free-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)
+[![Website](https://img.shields.io/badge/Website-vita.com-0A66C2?style=for-the-badge&logo=google-chrome&logoColor=white)](https://www.vita.com)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/xWaCXBZbws)
 
-**[Install from Chrome Web Store](https://chromewebstore.google.com/detail/autoapplymax/oeaobljpdipleeanlfjppmlokkajodbk)** to get the full experience with automatic updates, AI features & dashboard access.
+**[Install from Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)** to get the full experience with automatic updates, AI features & dashboard access.
 
 </div>
 
-> **⚠️ This GitHub repository contains the open-source core of AutoApplyMax (auto-apply + autofill engine). For the full experience including AI Resume Generator, AI Cover Letters, ATS Score Checker, Dashboard & Analytics, install from the [Chrome Web Store](https://chromewebstore.google.com/detail/autoapplymax/oeaobljpdipleeanlfjppmlokkajodbk) and create a free account at [autoapplymax.com](https://www.autoapplymax.com).**
+> ** This GitHub repository contains the open-source core of Vita (auto-apply + autofill engine). For the full experience including AI Resume Generator, AI Cover Letters, ATS Score Checker, Dashboard & Analytics, install from the [Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk) and create a free account at [vita.com](https://www.vita.com).**
 
 ---
 
@@ -20,7 +20,7 @@
 
 <div align="center">
 
-[![AutoApplyMax Demo Video](https://img.youtube.com/vi/h7qUmzsk-Ps/maxresdefault.jpg)](https://youtu.be/h7qUmzsk-Ps)
+[![Vita Demo Video](https://img.youtube.com/vi/h7qUmzsk-Ps/maxresdefault.jpg)](https://youtu.be/h7qUmzsk-Ps)
 
 **Watch the 40s demo on YouTube**
 
@@ -28,9 +28,9 @@
 
 ---
 
-## Why AutoApplyMax?
+## Why Vita?
 
-| Without AutoApplyMax | With AutoApplyMax |
+| Without Vita | With Vita |
 |---------------------|-------------------|
 | 3-4 hours/day filling forms | **5 minutes** — set it and go |
 | 5-10 applications/day | **50+ applications/day** |
@@ -47,7 +47,7 @@
 
 One-click automation across 5+ job platforms with human-like behavior:
 
-| Platform | What AutoApplyMax Does |
+| Platform | What Vita Does |
 |----------|----------------------|
 | **LinkedIn** | Easy Apply automation — fills every field, clicks Submit |
 | **Indeed** | SmartApply multi-step form navigation |
@@ -66,7 +66,7 @@ Generate a **tailored, ATS-optimized resume** for each job in seconds:
 - **Before/After comparison** — see exactly what changed and why
 - **Edit & download** — manual editing, PDF export
 
-> Available on the [AutoApplyMax Dashboard](https://www.autoapplymax.com/dashboard) — sign up free at [autoapplymax.com](https://www.autoapplymax.com)
+> Available on the [Vita Dashboard](https://www.vita.com/dashboard) — sign up free at [vita.com](https://www.vita.com)
 
 ### 3. AI Cover Letter Generator (NEW)
 
@@ -77,7 +77,7 @@ Personalized cover letters matched to each job description:
 - Job requirement matching
 - 1-click generation from the dashboard
 
-> Available on the [AutoApplyMax Dashboard](https://www.autoapplymax.com/dashboard) — sign up free at [autoapplymax.com](https://www.autoapplymax.com)
+> Available on the [Vita Dashboard](https://www.vita.com/dashboard) — sign up free at [vita.com](https://www.vita.com)
 
 ### 4. ATS Score Checker (FREE)
 
@@ -86,11 +86,11 @@ Check your resume's ATS compatibility score instantly:
 - Upload your CV + paste job description
 - Get keyword match analysis
 - Actionable tips to improve your score
-- **100% free, no login required** — try it now at [autoapplymax.com/tools/ats-score-checker](https://www.autoapplymax.com/tools/ats-score-checker)
+- **100% free, no login required** — try it now at [vita.com/tools/ats-score-checker](https://www.vita.com/tools/ats-score-checker)
 
 ### 5. Real-Time Dashboard & Analytics
 
-Track every application in one place at [autoapplymax.com/dashboard](https://www.autoapplymax.com/dashboard):
+Track every application in one place at [vita.com/dashboard](https://www.vita.com/dashboard):
 
 - **Application history** — every job you applied to
 - **Status tracking** — Applied > Screening > Interview > Offer
@@ -114,18 +114,18 @@ Track every application in one place at [autoapplymax.com/dashboard](https://www
 
 ### Option A: Chrome Web Store (Recommended)
 
-[![Install from Chrome Web Store](https://img.shields.io/badge/Install-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/autoapplymax/oeaobljpdipleeanlfjppmlokkajodbk)
+[![Install from Chrome Web Store](https://img.shields.io/badge/Install-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)
 
 1. Click the link above
 2. Click "Add to Chrome"
-3. Sign up at [autoapplymax.com](https://www.autoapplymax.com) to unlock AI features & dashboard
+3. Sign up at [vita.com](https://www.vita.com) to unlock AI features & dashboard
 
 ### Option B: Developer Mode (this repo)
 
-1. Clone this repo: `git clone https://github.com/Azoo92i/AutoApplyMax.git`
+1. Clone this repo: `git clone https://github.com/Azoo92i/Vita.git`
 2. Go to `chrome://extensions/` → Enable "Developer mode"
 3. Click "Load unpacked" → Select the cloned folder
-4. **Note:** Developer installs don't auto-update. For AI resume/cover letter features and the tracking dashboard, sign up at [autoapplymax.com](https://www.autoapplymax.com)
+4. **Note:** Developer installs don't auto-update. For AI resume/cover letter features and the tracking dashboard, sign up at [vita.com](https://www.vita.com)
 
 ---
 
@@ -136,7 +136,7 @@ Install extension → Fill your profile once
         ↓
 Open LinkedIn/Indeed/etc → Click "Start" in the popup
         ↓
-AutoApplyMax auto-fills & submits applications
+Vita auto-fills & submits applications
         ↓
 AI generates tailored resume + cover letter per job
         ↓
@@ -153,8 +153,8 @@ Based on data from thousands of automated applications:
 1. **Apply within 24 hours of posting.** Jobs posted <24h have 3x higher response rates.
 2. **Keep your resume ATS-simple.** Single column, standard fonts, no graphics. Target 70%+ keyword match.
 3. **Volume + quality is the formula.** 40-50 properly formatted applications/day with automation changes the math entirely.
-4. **Use AI to tailor each resume.** A generic resume gets ignored. AutoApplyMax's AI adapts your CV to each job description automatically.
-5. **Track everything.** Use the [dashboard](https://www.autoapplymax.com/dashboard) to see which platforms get the best response rates.
+4. **Use AI to tailor each resume.** A generic resume gets ignored. Vita's AI adapts your CV to each job description automatically.
+5. **Track everything.** Use the [dashboard](https://www.vita.com/dashboard) to see which platforms get the best response rates.
 
 ---
 
@@ -162,13 +162,13 @@ Based on data from thousands of automated applications:
 
 | | |
 |---|---|
-| **Website** | [autoapplymax.com](https://www.autoapplymax.com) |
-| **Dashboard** | [autoapplymax.com/dashboard](https://www.autoapplymax.com/dashboard) |
-| **ATS Checker** | [autoapplymax.com/tools/ats-score-checker](https://www.autoapplymax.com/tools/ats-score-checker) |
-| **Blog** | [autoapplymax.com/blog](https://www.autoapplymax.com/blog) |
-| **Chrome Extension** | [Chrome Web Store](https://chromewebstore.google.com/detail/autoapplymax/oeaobljpdipleeanlfjppmlokkajodbk) |
+| **Website** | [vita.com](https://www.vita.com) |
+| **Dashboard** | [vita.com/dashboard](https://www.vita.com/dashboard) |
+| **ATS Checker** | [vita.com/tools/ats-score-checker](https://www.vita.com/tools/ats-score-checker) |
+| **Blog** | [vita.com/blog](https://www.vita.com/blog) |
+| **Chrome Extension** | [Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk) |
 | **Discord** | [Join Community](https://discord.gg/xWaCXBZbws) |
-| **Twitter/X** | [@autoapplymax](https://x.com/autoapplymax) |
+| **Twitter/X** | [@vita](https://x.com/vita) |
 
 ---
 
@@ -198,8 +198,8 @@ Licensed under **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LI
 
 <div align="center">
 
-**AutoApplyMax — Go from 5 to 50+ job applications per day.**
+**Vita — Go from 5 to 50+ job applications per day.**
 
-**[Install Free from Chrome Web Store](https://chromewebstore.google.com/detail/autoapplymax/oeaobljpdipleeanlfjppmlokkajodbk)** | **[Visit autoapplymax.com](https://www.autoapplymax.com)**
+**[Install Free from Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)** | **[Visit vita.com](https://www.vita.com)**
 
 </div>

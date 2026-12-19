@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Privacy Policy for AutoApplyMax Chrome Extension">
-    <title>Privacy Policy - AutoApplyMax</title>
+    <meta name="description" content="Privacy Policy for Vita Chrome Extension">
+    <title>Privacy Policy - Vita</title>
     <style>
         * {
             margin: 0;
@@ -16,7 +16,7 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             line-height: 1.6;
             color: #1e293b;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             min-height: 100vh;
             padding: 20px;
         }
@@ -31,7 +31,7 @@
         }
 
         .header {
-            background: linear-gradient(135deg, #0a66c2 0%, #378fe9 100%);
+            background: #0f172a;
             color: white;
             padding: 40px 30px;
             text-align: center;
@@ -52,12 +52,12 @@
         .last-updated {
             background: #f1f5f9;
             padding: 15px 30px;
-            border-left: 4px solid #0a66c2;
+            border-left: 4px solid #1e40af;
             margin: 0;
         }
 
         .last-updated strong {
-            color: #0a66c2;
+            color: #1e40af;
         }
 
         .content {
@@ -73,7 +73,7 @@
         }
 
         .toc h2 {
-            color: #0a66c2;
+            color: #1e40af;
             font-size: 1.3em;
             margin-bottom: 15px;
         }
@@ -94,7 +94,7 @@
         }
 
         .toc a:hover {
-            color: #0a66c2;
+            color: #1e40af;
             transform: translateX(5px);
         }
 
@@ -103,7 +103,7 @@
         }
 
         h2 {
-            color: #0a66c2;
+            color: #1e40af;
             font-size: 1.8em;
             margin-bottom: 20px;
             padding-bottom: 10px;
@@ -201,7 +201,7 @@
         }
 
         .footer a {
-            color: #0a66c2;
+            color: #1e40af;
             text-decoration: none;
             font-weight: 500;
             margin: 0 15px;
@@ -212,7 +212,7 @@
         }
 
         .contact-box {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: white;
             padding: 30px;
             border-radius: 12px;
@@ -257,7 +257,7 @@
             position: fixed;
             bottom: 30px;
             right: 30px;
-            background: #0a66c2;
+            background: #1e40af;
             color: white;
             width: 50px;
             height: 50px;
@@ -278,8 +278,42 @@
         }
 
         .back-to-top:hover {
-            background: #378fe9;
+            background: #1e3a8a;
             transform: translateY(-3px);
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0 25px;
+            font-size: 0.95em;
+        }
+
+        .data-table th,
+        .data-table td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #e2e8f0;
+            color: #475569;
+            vertical-align: top;
+        }
+
+        .data-table th {
+            background: #f8fafc;
+            color: #334155;
+            font-weight: 600;
+        }
+
+        .data-table code,
+        p code,
+        li code {
+            background: #f1f5f9;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
         }
     </style>
 </head>
@@ -287,13 +321,13 @@
     <div class="container">
         <!-- Header -->
         <div class="header">
-            <h1>🔒 Privacy Policy</h1>
-            <p class="subtitle">AutoApplyMax Chrome Extension</p>
+            <h1> Privacy Policy</h1>
+            <p class="subtitle">Vita Chrome Extension</p>
         </div>
 
         <!-- Last Updated -->
         <div class="last-updated">
-            <p><strong>Last Updated:</strong> January 2025</p>
+            <p><strong>Last Updated:</strong> October 22, 2026</p>
         </div>
 
         <!-- Content -->
@@ -302,161 +336,170 @@
             <div class="section">
                 <h2 id="introduction">Introduction</h2>
                 <p>
-                    AutoApplyMax ("we", "our", or "the extension") is committed to protecting your privacy.
-                    This Privacy Policy explains how we handle your information when you use our Chrome extension.
+                    Vita ("we", "our", or "the extension") helps you fill in job applications on LinkedIn and other job sites.
+                    This Privacy Policy explains what the extension stores, what it sends, and the choices you have.
                 </p>
                 <div class="highlight-box success">
-                    <h3>✅ We collect NO personal information</h3>
-                    <p>All data you enter into the extension is stored locally on your device. We do not send, collect, or store any of your data on external servers.</p>
+                    <h3>Your personal data stays on your device</h3>
+                    <p>Your profile, answers, resumes, cover letters, API keys and job history are stored in your browser. We run no server that holds your data.</p>
+                </div>
+                <div class="highlight-box">
+                    <h3>Anonymous usage stats are on by default</h3>
+                    <p>A first-run notice explains them before anything is recorded, and you can turn them off at any time in Settings. They contain counts and site domains only &mdash; see <a href="#analytics">exactly what is sent</a>.</p>
                 </div>
             </div>
 
             <!-- Table of Contents -->
             <div class="toc">
-                <h2>📋 Table of Contents</h2>
+                <h2> Table of Contents</h2>
                 <ul>
-                    <li><a href="#information">Information We Collect</a></li>
-                    <li><a href="#how-we-use">How We Use Your Information</a></li>
+                    <li><a href="#information">Data Stored on Your Device</a></li>
+                    <li><a href="#how-we-use">How Your Data Is Used</a></li>
+                    <li><a href="#analytics">Anonymous Usage Stats</a></li>
                     <li><a href="#third-party">Third-Party Services</a></li>
                     <li><a href="#security">Data Security</a></li>
-                    <li><a href="#your-rights">Your Data Rights</a></li>
+                    <li><a href="#your-rights">Your Choices</a></li>
                     <li><a href="#children">Children's Privacy</a></li>
                     <li><a href="#permissions">Permissions Explanation</a></li>
                     <li><a href="#changes">Changes to This Policy</a></li>
-                    <li><a href="#compliance">Compliance</a></li>
                     <li><a href="#disclaimer">Disclaimer</a></li>
                     <li><a href="#contact">Contact Us</a></li>
                 </ul>
             </div>
 
-            <!-- Information We Collect -->
+            <!-- Information -->
             <div class="section">
-                <h2 id="information">Information We Collect</h2>
-
-                <h3>Data Stored Locally</h3>
-                <p>The following information is stored in your browser using Chrome's storage API:</p>
-
-                <h4>Personal Information (chrome.storage.sync):</h4>
-                <ul>
-                    <li>First Name and Last Name</li>
-                    <li>Email address</li>
-                    <li>Phone number and country code</li>
-                    <li>City/Location</li>
-                    <li>Years of experience</li>
-                    <li>Expected salary</li>
-                    <li>Blacklist keywords</li>
-                    <li>Maximum years required for jobs</li>
-                    <li>Resume/CV file (stored as Base64)</li>
-                </ul>
-
-                <h4>Application History (chrome.storage.local):</h4>
-                <ul>
-                    <li>List of jobs you've applied to</li>
-                    <li>Job titles, companies, and application dates</li>
-                    <li>Applied and skipped counters</li>
-                    <li>Running state (whether the bot is active)</li>
-                </ul>
-
-                <h3>How Data is Stored</h3>
-                <div class="summary-grid">
-                    <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>Local Storage Only</div>
-                    </div>
-                    <div class="summary-item no">
-                        <div class="icon">❌</div>
-                        <div>No External Servers</div>
-                    </div>
-                    <div class="summary-item no">
-                        <div class="icon">❌</div>
-                        <div>No Cloud Storage</div>
-                    </div>
-                    <div class="summary-item no">
-                        <div class="icon">❌</div>
-                        <div>No Analytics</div>
-                    </div>
+                <h2 id="information">Data Stored on Your Device</h2>
+                <p>The following is stored in your browser only. None of it is sent to us.</p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Data</th><th>Where</th><th>Purpose</th></tr></thead>
+                        <tbody>
+                            <tr><td>Personal info, answers, work history, education, skills</td><td><code>chrome.storage.sync</code></td><td>Autofill</td></tr>
+                            <tr><td>Field preferences (fields switched off, field-name aliases)</td><td><code>chrome.storage.sync</code></td><td>Autofill</td></tr>
+                            <tr><td>Resumes, cover letters, score cache, site templates, custom rules</td><td><code>chrome.storage.local</code></td><td>Matching, filling, templates</td></tr>
+                            <tr><td>Linked folder handles (resume / cover-letter folders you choose)</td><td>IndexedDB (extension only)</td><td>Importing new files from those folders</td></tr>
+                            <tr><td>API keys (AES-GCM encrypted)</td><td><code>chrome.storage.local</code></td><td>AI provider calls you configure</td></tr>
+                            <tr><td>Applied jobs log</td><td><code>chrome.storage.local</code></td><td>History and CSV export</td></tr>
+                        </tbody>
+                    </table>
                 </div>
+                <h3>Linked folders</h3>
+                <p>
+                    When you choose a resume or cover-letter folder, Chrome grants Vita read access to that folder only.
+                    Vita lists the PDF and Word files in it and copies new ones into your local library. Files from the folder
+                    are only ever placed into job application forms you start Vita on.
+                </p>
             </div>
 
             <!-- How We Use -->
             <div class="section">
-                <h2 id="how-we-use">How We Use Your Information</h2>
-                <p>Your data is used ONLY for:</p>
+                <h2 id="how-we-use">How Your Data Is Used</h2>
+                <p>Your data is used only to:</p>
                 <ul>
-                    <li>Filling out LinkedIn Easy Apply forms with your saved information</li>
-                    <li>Tracking which jobs you've applied to (to avoid duplicates)</li>
-                    <li>Displaying statistics about your applications</li>
+                    <li>Fill job application forms you start Vita on, with the fields you have left switched on</li>
+                    <li>Pick the resume and cover letter whose file name matches the job you are applying to</li>
+                    <li>Score resumes against a job description and draft answers, using the AI provider you choose</li>
+                    <li>Keep a history of jobs you applied to, so you can track and export it</li>
                 </ul>
+                <h3>We do not:</h3>
+                <ul>
+                    <li>Send your profile, answers, resumes or job history to our servers</li>
+                    <li>Sell, rent or share your data</li>
+                    <li>Track your browsing; Vita only runs on a page after you press Start</li>
+                    <li>Use advertising networks</li>
+                </ul>
+            </div>
 
-                <h3>We do NOT:</h3>
-                <ul>
-                    <li>❌ Send your data to external servers</li>
-                    <li>❌ Share your data with third parties</li>
-                    <li>❌ Track your browsing activity</li>
-                    <li>❌ Sell or monetize your data</li>
-                    <li>❌ Use analytics or tracking services</li>
-                </ul>
+            <!-- Analytics -->
+            <div class="section">
+                <h2 id="analytics">Anonymous Usage Stats</h2>
+                <p>
+                    <strong>Consent.</strong> A first-run notice in the popup describes stats collection. Nothing is recorded until you
+                    dismiss it with <em>Keep on</em> or <em>Turn off</em>. You can switch stats off later in
+                    <strong>Settings &rarr; Privacy &amp; appearance &rarr; Share anonymous usage stats</strong>; turning them off deletes the local buffer.
+                </p>
+                <p>
+                    <strong>Processor.</strong> Events are sent to <strong>Umami Cloud</strong> (<code>cloud.umami.is</code>). Umami is cookie-free and
+                    derives country/region on its server from the request. We send no client-side location, cookies, device IDs or user IDs.
+                </p>
+                <p>
+                    <strong>Exactly what is sent.</strong> Every event is checked against a fixed allow-list. Anything not on the list, including
+                    all free text, is dropped before it is stored or sent. The site is reduced to its registrable domain (for example
+                    <code>greenhouse.io</code>) and the page path is replaced by the job-site rule id (for example <code>/greenhouse</code>), never the real URL.
+                </p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Event</th><th>Fields sent</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>fill_start</code></td><td>site, job-site rule id, custom rule (1/0)</td></tr>
+                            <tr><td><code>fill_complete</code></td><td>site, job-site rule id, custom rule (1/0), fields filled, steps, duration (ms)</td></tr>
+                            <tr><td><code>fill_review_submit</code> / <code>fill_review_manual</code></td><td>site, job-site rule id</td></tr>
+                            <tr><td><code>fill_captcha_handoff</code></td><td>site, job-site rule id</td></tr>
+                            <tr><td><code>ai_fallback_used</code></td><td>site, number of fields sent to AI</td></tr>
+                            <tr><td><code>loop_rows_added</code></td><td>site, kind (work / education), rows added</td></tr>
+                            <tr><td><code>eeo_decline_used</code></td><td>site, number of fields answered &ldquo;prefer not to say&rdquo;</td></tr>
+                            <tr><td><code>score_done</code></td><td>resumes scored, cache hit (1/0)</td></tr>
+                            <tr><td><code>template_captured</code></td><td>site, pages, fields</td></tr>
+                            <tr><td><code>rule_parsed</code></td><td>site, fields</td></tr>
+                            <tr><td><code>docs_matched</code></td><td>site, resume match score (0&ndash;100), cover letter matched (1/0), default used (1/0)</td></tr>
+                            <tr><td><code>upload_kept_user_file</code></td><td>site, number of upload fields left alone because you had already attached a file</td></tr>
+                            <tr><td><code>folder_sync</code></td><td>resume files added / removed, cover-letter files added / removed</td></tr>
+                            <tr><td><code>field_prefs_changed</code></td><td>number of fields switched off, number of aliases saved</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="highlight-box warning">
+                    <h3>Never collected</h3>
+                    <p>Full URLs, page content, form labels, field values, answers, alias text, file names, resume or cover-letter content, job descriptions, company names, API keys, names, emails, phone numbers, precise location.</p>
+                </div>
+                <p>
+                    <strong>Buffer.</strong> Events are kept on your device (newest 500) and sent in small batches; if you are offline they wait until
+                    the next send. You can view and export them in <strong>Settings &rarr; Stats details</strong>.
+                </p>
             </div>
 
             <!-- Third Party -->
             <div class="section">
                 <h2 id="third-party">Third-Party Services</h2>
-                <p>The extension interacts ONLY with:</p>
+                <p>Vita talks only to:</p>
                 <ul>
-                    <li><strong>LinkedIn.com:</strong> To automate Easy Apply job applications</li>
-                    <li><strong>Your local Chrome browser:</strong> To store your data</li>
+                    <li><strong>Job sites you start it on</strong> (LinkedIn, Greenhouse, Lever, Workday and others), to fill the application form in your tab</li>
+                    <li><strong>The AI provider you configure</strong>, if any: OpenAI, Anthropic, Google Gemini, OpenRouter, OpenCode Zen, a custom OpenAI-compatible endpoint, or Ollama on your own machine. Requests go directly from your browser to that provider under your own API key and are covered by that provider's privacy policy. We see none of this traffic.</li>
+                    <li><strong>Umami Cloud</strong>, for the anonymous usage stats above, unless you turn them off</li>
                 </ul>
-
-                <div class="highlight-box">
-                    <h3>We do NOT use:</h3>
-                    <ul>
-                        <li>Google Analytics or any analytics service</li>
-                        <li>External APIs</li>
-                        <li>Third-party data processors</li>
-                        <li>Advertising networks</li>
-                    </ul>
-                </div>
+                <p>Name, email, phone and address are filled from your saved profile without any AI call.</p>
             </div>
 
             <!-- Security -->
             <div class="section">
                 <h2 id="security">Data Security</h2>
-                <p>Your data security is important to us:</p>
                 <ul>
-                    <li>✅ All data is stored locally in your browser using Chrome's secure storage API</li>
-                    <li>✅ No data transmission to external servers</li>
-                    <li>✅ No data exposure to third parties</li>
-                    <li>✅ Chrome's built-in encryption protects your synced data</li>
+                    <li>Your data is stored with Chrome's extension storage APIs, isolated from websites</li>
+                    <li>API keys are encrypted (AES-GCM) before they are stored</li>
+                    <li>Folder access is read-only and limited to the folders you pick; Chrome may ask you to re-allow it after a restart</li>
+                    <li>Vita never submits an application without your confirmation; it fills the form and shows a review bar</li>
                 </ul>
             </div>
 
             <!-- Your Rights -->
             <div class="section">
-                <h2 id="your-rights">Your Data Rights</h2>
-                <p>You have complete control over your data:</p>
-
-                <h3>View Your Data:</h3>
-                <p>All your data is visible in the extension's popup interface.</p>
-
-                <h3>Modify Your Data:</h3>
-                <p>Edit any information directly in the extension at any time.</p>
-
-                <h3>Delete Your Data:</h3>
-                <ul>
-                    <li>Clear all data by clicking "Reset Counters" in the extension</li>
-                    <li>Uninstall the extension to completely remove all stored data</li>
-                    <li>Use Chrome's "Clear browsing data" feature to remove extension data</li>
-                </ul>
-
-                <h3>Export Your Data:</h3>
-                <p>Export your application history as a CSV file using the "Export Applied Jobs" button.</p>
+                <h2 id="your-rights">Your Choices</h2>
+                <h3>Stop usage stats</h3>
+                <p>Settings &rarr; turn off <em>Share anonymous usage stats</em>. This also deletes the local stats buffer.</p>
+                <h3>Control what is filled</h3>
+                <p>Switch individual fields off in the <em>Fields</em> page of the dashboard. Switched-off fields are never filled or sent to AI.</p>
+                <h3>View, edit and export your data</h3>
+                <p>Everything you saved is visible and editable in the dashboard. Your application history can be exported as CSV.</p>
+                <h3>Delete your data</h3>
+                <p>Remove the extension and all local data goes with it. There is no remote copy of your profile, resumes or answers to request or delete.</p>
             </div>
 
             <!-- Children -->
             <div class="section">
                 <h2 id="children">Children's Privacy</h2>
                 <p>
-                    AutoApplyMax is not intended for use by anyone under the age of 18. We do not knowingly
+                    Vita is not intended for use by anyone under the age of 18. We do not knowingly
                     collect data from children. If you are a parent or guardian and believe your child has
                     used our extension, please contact us.
                 </p>
@@ -465,122 +508,70 @@
             <!-- Permissions -->
             <div class="section">
                 <h2 id="permissions">Permissions Explanation</h2>
-                <p>The extension requires the following Chrome permissions:</p>
-
-                <h3>storage</h3>
-                <p>Used to save your configuration and track applied jobs locally in your browser.</p>
-
-                <h3>activeTab</h3>
-                <p>Required to interact with the active LinkedIn tab when you click the Start button.</p>
-
-                <h3>scripting</h3>
-                <p>Needed to inject the automation script into LinkedIn job pages (only when you manually start the bot).</p>
-
-                <h3>host_permissions (https://www.linkedin.com/*)</h3>
-                <p>
-                    Required to access LinkedIn job pages to automate the Easy Apply process.
-                    The extension ONLY works on LinkedIn.com and has no access to other websites.
-                </p>
+                <h3>storage, unlimitedStorage</h3>
+                <p>Keep your profile, settings, resume and cover-letter libraries, and job history in your browser. Libraries of PDFs can be large.</p>
+                <h3>activeTab, scripting</h3>
+                <p>Fill the job page you press Start on. Nothing runs on a page until you do.</p>
+                <h3>host_permissions</h3>
+                <ul>
+                    <li><code>linkedin.com</code> &mdash; LinkedIn Easy Apply</li>
+                    <li><code>api.openai.com</code>, <code>api.anthropic.com</code>, <code>generativelanguage.googleapis.com</code>, <code>openrouter.ai</code>, <code>zen.opencode.ai</code>, <code>localhost</code> / <code>127.0.0.1</code> (Ollama) &mdash; direct calls to the AI provider you choose</li>
+                    <li><code>cloud.umami.is</code> &mdash; anonymous usage stats described above</li>
+                </ul>
             </div>
 
             <!-- Changes -->
             <div class="section">
                 <h2 id="changes">Changes to This Privacy Policy</h2>
-                <p>We may update this Privacy Policy from time to time. When we make significant changes:</p>
-                <ul>
-                    <li>We will update the "Last updated" date at the top of this policy</li>
-                    <li>We will notify users through the extension (if possible)</li>
-                    <li>Continued use of the extension after changes constitutes acceptance of the new policy</li>
-                </ul>
-            </div>
-
-            <!-- Compliance -->
-            <div class="section">
-                <h2 id="compliance">Compliance</h2>
-                <p>This extension complies with:</p>
-                <ul>
-                    <li>Chrome Web Store Developer Program Policies</li>
-                    <li>GDPR (General Data Protection Regulation)</li>
-                    <li>CCPA (California Consumer Privacy Act)</li>
-                </ul>
+                <p>Material changes update the &ldquo;Last updated&rdquo; date above and are noted in the extension's changelog.</p>
             </div>
 
             <!-- Disclaimer -->
             <div class="section">
                 <h2 id="disclaimer">Disclaimer</h2>
-
                 <div class="highlight-box warning">
-                    <h3>⚠️ LinkedIn Terms of Service</h3>
+                    <h3>Job site terms of service</h3>
                     <p>
-                        Please note that using automation tools may be against LinkedIn's Terms of Service.
-                        AutoApplyMax is provided as-is for personal use only.
+                        Some job sites, including LinkedIn, restrict automation tools. Vita is provided as-is for personal use.
+                        You are responsible for complying with each site's terms and for the applications you submit.
                     </p>
                 </div>
-
-                <h3>Users are responsible for:</h3>
-                <ul>
-                    <li>Complying with LinkedIn's Terms of Service</li>
-                    <li>Using the extension responsibly</li>
-                    <li>Accepting any consequences of automated job applications</li>
-                </ul>
-
-                <h3>We recommend:</h3>
-                <ul>
-                    <li>Using the extension moderately (LinkedIn limits Easy Apply to ~50-100 per day)</li>
-                    <li>Reviewing job descriptions before applying</li>
-                    <li>Using the extension as an assistance tool, not for mass spam applications</li>
-                </ul>
             </div>
 
             <!-- Contact -->
             <div class="section">
                 <h2 id="contact">Contact Us</h2>
                 <div class="contact-box">
-                    <h3>📧 Need Help?</h3>
+                    <h3> Need Help?</h3>
                     <p>If you have questions about this Privacy Policy or your data:</p>
                     <p>
-                        <a href="https://discord.gg/xWaCXBZbws" target="_blank">Join our Discord</a> •
-                        <a href="https://github.com/YOUR-USERNAME/AutoApplyMax/issues" target="_blank">GitHub Issues</a>
+                        <a href="https://discord.gg/xWaCXBZbws" target="_blank">Join our Discord</a>
                     </p>
                 </div>
             </div>
 
             <!-- Summary -->
             <div class="section">
-                <h2>📊 Summary</h2>
+                <h2> Summary</h2>
                 <div class="summary-grid">
                     <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>All data stored locally</div>
+                        <div>Personal data stays on your device</div>
                     </div>
                     <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>No external servers</div>
+                        <div>AI only with the provider you choose</div>
                     </div>
                     <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>No tracking</div>
+                        <div>Anonymous stats, easy to turn off</div>
                     </div>
                     <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>Full control</div>
+                        <div>Field-by-field control</div>
                     </div>
-                    <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>Open source</div>
+                    <div class="summary-item no">
+                        <div>No selling or sharing of data</div>
                     </div>
-                    <div class="summary-item yes">
-                        <div class="icon">✅</div>
-                        <div>Transparent</div>
+                    <div class="summary-item no">
+                        <div>No auto-submit without your review</div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Consent -->
-            <div class="section">
-                <div class="highlight-box">
-                    <h3>✓ Consent</h3>
-                    <p>By using AutoApplyMax, you consent to this Privacy Policy and agree to its terms.</p>
                 </div>
             </div>
         </div>
@@ -588,15 +579,14 @@
         <!-- Footer -->
         <div class="footer">
             <p>
-                <strong>AutoApplyMax</strong> • Open Source • Made with ❤️ by the community
+                <strong>Vita</strong> • Open Source • Made with  by the community
             </p>
             <p>
-                <a href="https://github.com/YOUR-USERNAME/AutoApplyMax" target="_blank">GitHub</a>
                 <a href="https://discord.gg/xWaCXBZbws" target="_blank">Discord</a>
                 <a href="#introduction">Back to Top ↑</a>
             </p>
             <p style="margin-top: 15px; color: #64748b; font-size: 0.9em;">
-                © 2025 AutoApplyMax. This privacy policy is effective as of January 2025.
+                © 2026 Vita. This privacy policy is effective as of October 22, 2026.
             </p>
         </div>
     </div>

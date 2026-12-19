@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vita — Dashboard</title>
+  <link rel="stylesheet" href="theme-tokens.css">
+  <link rel="stylesheet" href="fullpage.css">
+</head>
+<body>
+  <div class="fp-layout">
+    <!-- Sidebar -->
+    <aside class="fp-sidebar">
+      <div class="fp-sidebar-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M19 3H5C3.89543 3 3 3.89543 3 5V19C3 20.1046 3.89543 21 5 21H19C20.1046 21 21 20.1046 21 19V5C21 3.89543 20.1046 3 19 3Z" stroke="currentColor" stroke-width="2"/>
+          <path d="M9 11V17M9 9V9.01M15 17V13.5C15 12.1193 13.8807 11 12.5 11C11.1193 11 10 12.1193 10 13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Vita</span>
+      </div>
+
+      <nav class="fp-nav">
+        <a href="#" class="fp-nav-link active" data-section="applied-jobs">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6H16V4C16 2.9 15.1 2 14 2H10C8.9 2 8 2.9 8 4V6H4C2.9 6 2 6.9 2 8V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V8C22 6.9 21.1 6 20 6Z"/>
+            <path d="M9 14l2 2 4-4" stroke-linecap="round"/>
+          </svg>
+          Applications</a>
+        <a href="#" class="fp-nav-link" data-section="resume-library">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V8L14 2Z"/>
+            <polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10,9 9,9 8,9"/>
+          </svg>
+          Resumes &amp; Folders</a>
+        <a href="#" class="fp-nav-link" data-section="my-answers">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          Profile &amp; Answers <span id="nav-learned-badge" class="fp-count-badge" style="display:none;">0</span></a>
+        <a href="#" class="fp-nav-link" data-section="settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          Settings</a>
+      </nav>
+
+      <div class="fp-sidebar-footer" style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
+        <button id="fp-theme-toggle" class="theme-toggle"><span data-theme-label>Dark theme</span></button>
+        <small>v4.0</small>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="fp-main">
+
+      <!-- Applied Jobs Section -->
+      <section id="section-applied-jobs" class="fp-section active">
+        <div class="fp-section-header">
+          <div>
+            <h1 class="fp-section-title">Applied Jobs <span id="aj-count" class="fp-count-badge">0</span></h1>
+          </div>
+          <div class="fp-header-actions">
+            <button class="btn-primary btn-small" id="aj-export-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+              </svg>
+              Export CSV
+            </button>
+            <button class="btn-danger btn-small" id="aj-clear-btn">Clear All</button>
+          </div>
+        </div>
+
+        <div class="fp-toolbar">
+          <input type="text" id="aj-search" class="fp-search" placeholder="Search by title or company…">
+        </div>
+
+        <div class="fp-empty-state" id="aj-empty" style="display:none;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5">
+            <path d="M20 6H16V4C16 2.9 15.1 2 14 2H10C8.9 2 8 2.9 8 4V6H4C2.9 6 2 6.9 2 8V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V8C22 6.9 21.1 6 20 6Z"/>
+          </svg>
+          <p>No applications yet.</p>
+        </div>
+
+        <div class="fp-table-wrap" id="aj-table-wrap" style="display:none;">
+          <table class="fp-table" id="aj-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Job Title</th>
+                <th>Company</th>
+                <th>Match Score</th>
+                <th>Resume Used</th>
+                <th>Link</th>
+              </tr>
+            </thead>
+            <tbody id="aj-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Resume Library Section -->
+      <section id="section-resume-library" class="fp-section" style="display:none;">
+        <div class="fp-section-header">
+          <div>
+            <h1 class="fp-section-title">Resume Library <span id="rl-count" class="fp-count-badge">0</span></h1>
+          </div>
+          <div class="fp-header-actions">
+            <input type="file" id="rl-file" accept=".pdf,.doc,.docx" style="display:none;" multiple>
+            <button class="btn-primary btn-small" id="rl-upload-btn">Upload resumes</button>
+          </div>
+        </div>
+
+        <h2 class="set-group-title" style="margin-top:0;">Folders &amp; auto-match</h2>
+        <p class="set-pointer" style="margin:0 0 8px;">In the popup, switch between <strong>Custom Resume</strong> (searches custom folder first; if not found, falls back to your base resume) and <strong>Base Resume</strong> directly.</p>
+        <p class="set-pointer" style="margin:0 0 8px;">Linked folders are scanned <strong>recursively</strong> — all PDF/Word files in every nested subfolder are detected.</p>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Base Resume folder</span>
+              <span class="set-desc" id="cv-base-folder-name">Not linked. Folder with your standard base resumes (scanned recursively).</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-secondary btn-small" id="cv-base-folder-link-btn">Choose folder</button>
+              <button class="btn-secondary btn-small" id="cv-base-folder-unlink-btn" style="display:none;">Unlink</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Custom Resume folder</span>
+              <span class="set-desc" id="cv-custom-folder-name">Not linked. Folder with tailored resumes matched per company/role (scanned recursively).</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-secondary btn-small" id="cv-custom-folder-link-btn">Choose folder</button>
+              <button class="btn-secondary btn-small" id="cv-custom-folder-unlink-btn" style="display:none;">Unlink</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Resume match strategy</span>
+              <span class="set-desc">When applying: search custom resume folder first; if not found, fallback to your selected base resume.</span>
+            </div>
+            <select id="resume-strategy-select" class="fp-input" style="width:auto;min-width:200px;font-size:12px;padding:4px 8px;">
+              <option value="search_custom_else_match" selected>Search custom, else match</option>
+              <option value="custom_only">Search custom only</option>
+              <option value="base_only">Base resume only</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Cover letter folder</span>
+              <span class="set-desc" id="cl-folder-name">Not linked. Link one to auto-match a cover letter per job from it (scanned recursively).</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-secondary btn-small" id="cl-folder-link-btn">Choose folder</button>
+              <button class="btn-secondary btn-small" id="cl-folder-unlink-btn" style="display:none;">Unlink</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Sync</span>
+              <span class="set-desc" id="local-folder-status">Automatic: on popup open, on Start, and every minute while this page is open.</span>
+            </div>
+            <button class="btn-secondary btn-small" id="folder-sync-btn">Sync now</button>
+          </div>
+          <details class="set-advanced">
+            <summary>File-name templates</summary>
+            <div class="fp-form-grid">
+              <div class="fp-form-group">
+                <label class="fp-label" for="cv-pattern">Resume file-name templates</label>
+                <textarea id="cv-pattern" class="fp-input" rows="3" spellcheck="false" placeholder="{company}_{role}.pdf&#10;Resume - {company}&#10;*_CV_{company}"></textarea>
+              </div>
+              <div class="fp-form-group">
+                <label class="fp-label" for="cl-pattern">Cover letter file-name templates</label>
+                <textarea id="cl-pattern" class="fp-input" rows="3" spellcheck="false" placeholder="{company}_CL.pdf&#10;Cover Letter - {company}"></textarea>
+              </div>
+            </div>
+            <small class="set-hint">Optional, one per line. {company} must match the company, {role} shares a word with the job title, * or any other {name} matches anything. Files that follow none of these still match by fuzzy name.</small>
+            <div class="fp-form-group" style="margin-top:12px;">
+              <label class="fp-label">Try it</label>
+              <div class="set-inline">
+                <input type="text" id="match-test-company" class="fp-input" placeholder="Company">
+                <input type="text" id="match-test-title" class="fp-input" placeholder="Job title">
+                <button class="btn-secondary btn-small" id="match-test-btn">Test</button>
+              </div>
+              <div id="match-test-out" class="set-hint"></div>
+            </div>
+          </details>
+        </div>
+
+        <h2 class="set-group-title">Resume library</h2>
+        <div class="fp-empty-state" id="rl-empty" style="display:none;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5">
+            <path d="M14 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V8L14 2Z"/>
+            <polyline points="14,2 14,8 20,8"/>
+          </svg>
+          <p>No resumes uploaded yet.</p>
+        </div>
+
+        <div class="fp-resume-grid" id="rl-grid"></div>
+
+        <h2 class="fp-subsection-title">Cover letter library <span id="cl-count" class="fp-count-badge">0</span></h2>
+        <div class="fp-header-actions" style="margin-bottom:8px;">
+          <input type="file" id="cl-file" accept=".pdf,.doc,.docx" style="display:none;" multiple>
+          <button class="btn-primary btn-small" id="cl-upload-btn">Upload cover letters</button>
+        </div>
+        <div class="fp-empty-state" id="cl-empty" style="display:none;">
+          <p>No cover letters uploaded yet.</p>
+        </div>
+        <div class="fp-resume-grid" id="cl-grid"></div>
+
+        <h2 class="fp-subsection-title">Master source</h2>
+          <div class="fp-header-actions">
+            <input type="file" id="md-file" accept=".pdf,.docx,.doc" style="display:none;">
+            <button class="btn-secondary btn-small" id="md-import-btn">Import Word/PDF</button>
+            <button class="btn-primary btn-small" id="md-parse-btn">Structure with AI</button>
+          </div>
+        <div id="md-source" style="margin-bottom:12px;"></div>
+        <div id="md-content"></div>
+        <h3 style="font-size:13px;margin:18px 0 8px;">Resume presets</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <input type="text" id="preset-name" class="fp-input" placeholder="Preset name (e.g. Backend-heavy)" style="max-width:260px;">
+          <button class="btn-secondary btn-small" id="preset-create-btn">Save current selection as preset</button>
+        </div>
+        <div id="md-presets"></div>
+        <h3 style="font-size:13px;margin:18px 0 8px;">Custom build (tailor to a JD)</h3>
+        <div class="fp-form-group">
+          <label class="fp-label">Paste job description</label>
+          <textarea id="tailor-jd" class="fp-input" rows="5" placeholder="Paste the JD here…"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="tailor-preset" class="fp-input" style="max-width:260px;"></select>
+          <button class="btn-primary btn-small" id="tailor-run-btn">Tailor selected items</button>
+        </div>
+        <div class="fp-form-group" style="margin-top:10px;">
+          <label class="fp-label">Tailored output (structured text — copy into your editor)</label>
+          <textarea id="tailor-out" class="fp-input" rows="12" style="font-family:monospace;" readonly></textarea>
+          <button class="btn-secondary btn-small" id="tailor-copy-btn" style="margin-top:6px;">Copy output</button>
+        </div>
+      </section>
+
+      <!-- My Answers Section (AnswerBank onboarding + review queues) -->
+      <section id="section-my-answers" class="fp-section" style="display:none;">
+        <div class="fp-section-header">
+          <div>
+            <h1 class="fp-section-title">Profile &amp; Answers <span id="ab-count" class="fp-count-badge">0</span></h1>
+          </div>
+          <div class="fp-header-actions">
+            <span id="fp-autosave" class="fp-count-badge" style="display:none;">Saved</span>
+            <button class="btn-secondary btn-small" id="ab-backup-export-btn" title="Export answers and profile config as JSON">Export Backup</button>
+            <button class="btn-secondary btn-small" id="ab-backup-import-btn" title="Restore answers and profile config from JSON">Import Backup</button>
+            <input type="file" id="ab-backup-file-input" accept=".json" style="display:none;">
+            <button class="btn-primary btn-small" id="ab-gap-btn">Smart review (prefill + gaps)</button>
+            <button class="btn-secondary btn-small" id="ab-ai-btn">Generate more with AI</button>
+            <button class="btn-secondary btn-small" id="ab-normalize-btn">Normalize learned (AI)</button>
+          </div>
+        </div>
+        <div id="ab-progress" style="margin-bottom:12px;"></div>
+        <div id="ab-ai-suggest" style="margin-bottom:12px;"></div>
+        <div class="fp-toolbar">
+          <input type="text" id="ab-search" class="fp-search" placeholder="Search questions…">
+          <select id="ab-filter" class="fp-input" style="max-width:180px;">
+            <option value="">All categories</option>
+            <option value="work_auth">Work auth</option>
+            <option value="sponsorship">Sponsorship</option>
+            <option value="logistics">Logistics</option>
+            <option value="eeo">Voluntary / EEO</option>
+            <option value="general">General</option>
+            <option value="needs_review">Needs review</option>
+          </select>
+        </div>
+        <div id="ab-groups"></div>
+        <details class="fp-collapse" id="ab-profile-group">
+          <summary>Profile <span class="fp-collapse-sub">contact, work authorization &amp; requirements</span></summary>
+          <div class="fp-collapse-body">
+        <div id="wa-summary" style="margin-bottom:12px;"></div>
+        <div id="seed-bar" style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span id="seed-status" style="font-size:12px;color:var(--text-secondary);">Profile not seeded yet.</span>
+          <button class="btn-secondary btn-small" id="seed-reseed-btn">Reseed from Master</button>
+          <button class="btn-secondary btn-small" id="seed-override-btn" aria-pressed="false">Override: off</button>
+        </div>
+        <div class="fp-form-grid">
+          <div class="fp-form-group"><label class="fp-label">Work region</label>
+            <select id="workRegion" class="fp-input">
+              <option value="">Select region…</option>
+              <option value="us">United States</option>
+              <option value="uk">United Kingdom</option>
+              <option value="eu">European Union</option>
+              <option value="ca">Canada</option>
+              <option value="in">India</option>
+              <option value="au">Australia</option>
+              <option value="other">Other / Remote</option>
+            </select>
+  </div>
+          <div class="fp-form-group"><label class="fp-label">First Name</label><input type="text" id="firstName" class="fp-input" placeholder="John"></div>
+          <div class="fp-form-group"><label class="fp-label">Last Name</label><input type="text" id="lastName" class="fp-input" placeholder="Doe"></div>
+          <div class="fp-form-group"><label class="fp-label">Email</label><input type="email" id="email" class="fp-input" placeholder="john.doe@example.com"></div>
+          <div class="fp-form-group"><label class="fp-label">Phone Number</label><input type="tel" id="phone" class="fp-input" placeholder="5551234567"></div>
+          <div class="fp-form-group"><label class="fp-label">Country Code</label>
+            <select id="phoneCountryCode" class="fp-input">
+              <option value="+1">United States (+1)</option><option value="+1">Canada (+1)</option>
+              <option value="+44">UK (+44)</option><option value="+33">France (+33)</option>
+              <option value="+49">Germany (+49)</option><option value="+39">Italy (+39)</option>
+              <option value="+34">Spain (+34)</option><option value="+31">Netherlands (+31)</option>
+              <option value="+91">India (+91)</option><option value="+81">Japan (+81)</option>
+              <option value="+86">China (+86)</option><option value="+55">Brazil (+55)</option>
+              <option value="+52">Mexico (+52)</option><option value="+61">Australia (+61)</option>
+            </select></div>
+          <div class="fp-form-group"><label class="fp-label">Address Line 1</label><input type="text" id="addressLine1" class="fp-input" placeholder="123 Main St"></div>
+          <div class="fp-form-group"><label class="fp-label">Address Line 2 (optional)</label><input type="text" id="addressLine2" class="fp-input" placeholder="Apt 4B"></div>
+          <div class="fp-form-group"><label class="fp-label">City</label><input type="text" id="city" class="fp-input" placeholder="New York"></div>
+          <div class="fp-form-group"><label class="fp-label">County (e.g. Greater Manchester)</label><input type="text" id="county" class="fp-input" placeholder="Greater Manchester"></div>
+          <div class="fp-form-group"><label class="fp-label">Country</label><input type="text" id="country" class="fp-input" placeholder="USA"></div>
+          <div class="fp-form-group"><label class="fp-label">State / Province</label><input type="text" id="state" class="fp-input" placeholder="NY"></div>
+          <div class="fp-form-group"><label class="fp-label">Zip / Postal Code</label><input type="text" id="zipCode" class="fp-input" placeholder="10001"></div>
+          <div class="fp-form-group"><label class="fp-label">Current / Desired Job Title</label><input type="text" id="currentTitle" class="fp-input" placeholder="Software Engineer"></div>
+          <div class="fp-form-group"><label class="fp-label">Years of Experience</label><input type="number" id="yearsOfExperience" class="fp-input" value="2" min="0" max="50"></div>
+          <div class="fp-form-group"><label class="fp-label">LinkedIn URL (optional)</label><input type="url" id="linkedIn" class="fp-input" placeholder="https://linkedin.com/in/yourname"></div>
+          <div class="fp-form-group"><label class="fp-label">GitHub URL (optional)</label><input type="url" id="github" class="fp-input" placeholder="https://github.com/yourname"></div>
+          <div class="fp-form-group"><label class="fp-label">Website / Portfolio (optional)</label><input type="url" id="website" class="fp-input" placeholder="https://yoursite.com"></div>
+        </div>
+        <h3 style="font-size:13px;margin:18px 0 8px;">Work authorization &amp; requirements</h3>
+        <div class="fp-form-grid">
+          <div class="fp-form-group"><label class="fp-label">Current Visa Type</label>
+            <select id="visaType" class="fp-input"></select>
+            <small id="visaType-help">Options follow your work region above.</small></div>
+          <div class="fp-form-group" id="visaTypeOther-wrap" style="display:none;"><label class="fp-label">Describe your visa / status</label>
+            <input type="text" id="visaTypeOther" class="fp-input" placeholder="e.g. OPT ending Jun 2027, need H-1B"></div>
+          <div class="fp-form-group"><label class="fp-label">Expected Salary (per year)</label><input type="number" id="expectedSalary" class="fp-input" placeholder="60000" min="0" step="1000"></div>
+          <div class="fp-form-group"><label class="fp-label">How did you hear about us? (default)</label>
+            <input type="text" id="referralSource" class="fp-input" placeholder="LinkedIn">
+            <small style="font-size:11px;color:var(--text-secondary);">Used for "how did you find out about our vacancy" questions.</small></div>
+        </div>
+        <small class="set-hint" style="margin-top:4px;display:block;">Visa sponsorship, legal authorization, relocation and driver's license answers are managed in AnswerBank above.</small>
+          </div>
+        </details>
+        <details class="fp-collapse" id="ab-structured-group">
+          <summary>Structured profile <span class="fp-collapse-sub">work history, education, skills</span></summary>
+          <div class="fp-collapse-body">
+        <div class="fp-form-group">
+          <label class="fp-label">Work history (JSON)</label>
+          <textarea id="sp-workHistory" class="fp-input" rows="4" style="font-family:monospace;" placeholder='[{"company":"Acme","title":"Dev","start":"2021-01","end":"","current":true,"description":"..."}]'></textarea>
+        </div>
+        <div class="fp-form-group">
+          <label class="fp-label">Education (JSON)</label>
+          <textarea id="sp-education" class="fp-input" rows="3" style="font-family:monospace;" placeholder='[{"school":"...","degree":"...","field":"...","gradYear":"..."}]'></textarea>
+        </div>
+        <div class="fp-form-group">
+          <label class="fp-label">Skills (comma-separated)</label>
+          <input type="text" id="sp-skills" class="fp-input" placeholder="Python, React, AWS">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn-primary btn-small" id="sp-save-btn">Save structured profile</button>
+          <button class="btn-secondary btn-small" id="sp-seed-btn">Seed from Master</button>
+          <span id="sp-status" style="font-size:12px;"></span>
+        </div>
+          </div>
+        </details>
+      </section>
+
+
+      <!-- Settings Section (Consolidated 4-in-1 Dashboard Settings) -->
+      <section id="section-settings" class="fp-section" style="display:none;">
+        <div class="fp-section-header">
+          <div>
+            <h1 class="fp-section-title">Settings</h1>
+            <p class="fp-section-subtitle">Autofill controls, fields, AI setup, and ATS site rules.</p>
+          </div>
+        </div>
+
+        <div class="set-tabs">
+          <button type="button" class="set-tab-btn active" data-set-tab="general">General</button>
+          <button type="button" class="set-tab-btn" data-set-tab="fields">Fields <span id="fields-on-count" class="fp-count-badge">0</span></button>
+          <button type="button" class="set-tab-btn" data-set-tab="ai">AI Setup</button>
+          <button type="button" class="set-tab-btn" data-set-tab="rules">Site Rules &amp; Formats <span id="preloaded-count" class="fp-count-badge">55+</span></button>
+        </div>
+
+        <!-- Subpanel 1: General Settings -->
+        <div id="set-subpanel-general" class="set-subpanel active">
+<p class="set-pointer" style="margin:0 0 18px;">Resume and cover-letter folders, sync and file-name rules are in <a href="#resume-library" data-goto="resume-library">Resumes</a>.</p>
+
+        <h2 class="set-group-title">Autofill</h2>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Fill speed</span>
+              <span class="set-desc">Short random pauses between fields and clicks so pages keep up and the fill looks like a person. Fast matches Simplify (40 ms between fields).</span>
+            </div>
+            <select id="fillPace" class="fp-input set-control set-control-md">
+              <option value="fast">Fast</option>
+              <option value="natural" selected>Natural</option>
+              <option value="careful">Careful</option>
+            </select>
+          </div>
+          <label class="set-row">
+            <div class="set-text">
+              <span class="set-title">Continue through multi-page forms</span>
+              <span class="set-desc">Clicks Next after each page is filled. You always review before Submit.</span>
+            </div>
+            <input type="checkbox" class="set-switch" id="autoNextPage" checked>
+          </label>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Fields to autofill</span>
+              <span class="set-desc" id="set-fields-state">Choose which fields Vita fills and group field names under aliases.</span>
+            </div>
+            <button class="btn-secondary btn-small" data-goto="fields">Manage</button>
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Answer unique questions with AI</span>
+              <span class="set-desc" id="set-ai-state">Name, email, phone and address are filled from your profile without AI.</span>
+            </div>
+            <button class="btn-secondary btn-small" data-goto="ai-setup">Set up AI</button>
+          </div>
+        </div>
+
+        <h2 class="set-group-title">LinkedIn auto-apply</h2>
+        <div class="set-card">
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Skip jobs mentioning</span>
+              <span class="set-desc">Comma-separated keywords.</span>
+            </div>
+            <input type="text" id="blacklistKeywords" class="fp-input set-control" placeholder="internship, junior">
+          </div>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Max years of experience required</span>
+              <span class="set-desc">Skips postings asking for more.</span>
+            </div>
+            <input type="number" id="maxYearsRequired" class="fp-input set-control set-control-sm" value="3" min="0" max="20">
+          </div>
+        </div>
+
+        <h2 class="set-group-title">Privacy &amp; appearance</h2>
+        <div class="set-card">
+          <label class="set-row">
+            <div class="set-text">
+              <span class="set-title">Share anonymous usage stats</span>
+              <span class="set-desc">Counts and site domains only. No personal data, answers, resumes or keys.</span>
+            </div>
+            <input type="checkbox" class="set-switch" id="analyticsOptIn">
+          </label>
+          <div class="set-row">
+            <div class="set-text">
+              <span class="set-title">Theme</span>
+              <span class="set-desc">Applies to the popup, this page and on-page overlays.</span>
+            </div>
+            <button class="btn-secondary btn-small" id="set-theme-btn"><span data-theme-label>Dark theme</span></button>
+          </div>
+          <details class="set-advanced">
+            <summary>Stats details</summary>
+            <div class="fp-form-group">
+              <label class="fp-label" for="umamiWebsiteId">Umami Website ID</label>
+              <input type="text" id="umamiWebsiteId" class="fp-input" placeholder="Pre-filled with the Vita dashboard ID">
+            </div>
+            <div id="analytics-summary" class="set-hint"></div>
+            <div class="set-inline" style="margin-top:8px;">
+              <button class="btn-secondary btn-small" id="analytics-export-btn">Export stats JSON</button>
+              <button class="btn-secondary btn-small" id="analytics-clear-btn">Clear</button>
+            </div>
+          </details>
+        </div>
+              </div>
+
+        <!-- Subpanel 2: Fields to Autofill -->
+        <div id="set-subpanel-fields" class="set-subpanel">
+          <div class="fp-section-header" style="margin-bottom:12px;">
+            <div>
+              <h2 class="fp-section-title" style="font-size:16px;">Fields to autofill</h2>
+              <p class="fp-section-subtitle">Switch off anything Vita should leave for you. Add aliases so every site's wording lands in the same place.</p>
+            </div>
+          </div>
+<div id="fields-unmatched"></div>
+        <div id="fields-groups"></div>
+              </div>
+
+        <!-- Subpanel 3: AI Setup -->
+        <div id="set-subpanel-ai" class="set-subpanel">
+          <div class="fp-section-header" style="margin-bottom:12px;">
+            <div>
+              <h2 class="fp-section-title" style="font-size:16px;">AI Setup</h2>
+              <p class="fp-section-subtitle">Configure AI model providers, API keys, scoring rules, and custom prompts.</p>
+            </div>
+          </div>
+<div class="fp-form-group" style="margin-bottom:14px;">
+          <label class="fp-label" style="display:flex;align-items:center;gap:8px;">
+            <input type="checkbox" id="aiEnabled"> Enable AI Features
+          </label>
+        </div>
+        <div class="fp-form-group" style="margin-bottom:14px;">
+          <label class="fp-label" style="display:flex;align-items:center;gap:8px;">
+            <input type="checkbox" id="sendResumeToAI" checked> Send CV text with whole-form autofill AI
+          </label>
+          <label class="fp-label" style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+            <input type="checkbox" id="rememberManualEdits" checked> Remember my manual corrections per site
+          </label>
+          <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 0;">
+            Whole-form autofill sends the current step's labels, section headings and dropdown options plus your profile and CV text in one AI call. Manual corrections are replayed first on later visits to the same form.
+          </p>
+        </div>
+        <div id="ai-config-section" style="display:none;">
+          <div class="fp-form-group">
+            <label class="fp-label">AI Provider (global default)</label>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="aiProvider" value="ollama" checked><span>Ollama (Local)</span></label>
+              <label class="radio-option"><input type="radio" name="aiProvider" value="openai"><span>OpenAI</span></label>
+              <label class="radio-option"><input type="radio" name="aiProvider" value="anthropic"><span>Anthropic</span></label>
+              <label class="radio-option"><input type="radio" name="aiProvider" value="gemini"><span>Gemini</span></label>
+              <label class="radio-option"><input type="radio" name="aiProvider" value="custom"><span>Custom (OpenRouter / Zen)</span></label>
+            </div>
+          </div>
+          <div id="panel-ollama" class="provider-panel">
+            <div class="fp-form-group"><label class="fp-label">Ollama Endpoint</label><input type="text" id="ollamaEndpoint" class="fp-input" placeholder="http://localhost:11434"></div>
+            <div class="fp-form-group"><label class="fp-label">Model</label>
+              <select id="ollamaModel" class="fp-input"><option value="llama3.2">llama3.2</option><option value="llama3.1">llama3.1</option><option value="mistral">mistral</option><option value="phi3">phi3</option></select></div>
+            <div style="display:flex;align-items:center;gap:8px;"><button class="btn-secondary btn-small" id="testOllamaBtn">Test &amp; Load Models</button><span id="ollamaStatus" class="provider-status"></span></div>
+          </div>
+          <div id="panel-openai" class="provider-panel" style="display:none;">
+            <div class="fp-form-group"><label class="fp-label">Model</label>
+              <select id="openaiModel" class="fp-input"><option value="gpt-4o-mini">gpt-4o-mini</option><option value="gpt-4o">gpt-4o</option><option value="gpt-4-turbo">gpt-4-turbo</option><option value="gpt-3.5-turbo">gpt-3.5-turbo</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">API Key</label>
+              <div style="display:flex;gap:8px;"><input type="password" id="openaiKey" class="fp-input" placeholder="Enter API key…" autocomplete="off"><button class="btn-secondary btn-small" id="toggleOpenaiKey">Show</button></div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><button class="btn-secondary btn-small" id="testOpenaiBtn">Test &amp; Load Models</button><span id="openaiStatus" class="provider-status"></span></div>
+          </div>
+          <div id="panel-anthropic" class="provider-panel" style="display:none;">
+            <div class="fp-form-group"><label class="fp-label">Model</label>
+              <select id="anthropicModel" class="fp-input"><option value="claude-haiku-4-5-20251001">claude-haiku-4-5</option><option value="claude-sonnet-4-6">claude-sonnet-4-6</option><option value="claude-opus-4-7">claude-opus-4-7</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">API Key</label>
+              <div style="display:flex;gap:8px;"><input type="password" id="anthropicKey" class="fp-input" placeholder="Enter API key…" autocomplete="off"><button class="btn-secondary btn-small" id="toggleAnthropicKey">Show</button></div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><button class="btn-secondary btn-small" id="testAnthropicBtn">Test Connection</button><span id="anthropicStatus" class="provider-status"></span></div>
+          </div>
+          <div id="panel-custom" class="provider-panel" style="display:none;">
+            <div class="fp-form-group"><label class="fp-label">Preset</label>
+              <select id="customPreset" class="fp-input"><option value="openrouter">OpenRouter</option><option value="zen">OpenCode Zen</option><option value="other">Other (custom URL)</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">Base URL</label><input type="text" id="customBaseURL" class="fp-input" placeholder="https://openrouter.ai/api/v1"></div>
+            <div class="fp-form-group"><label class="fp-label">Model</label><input type="text" id="customModel" class="fp-input" placeholder="e.g. meta-llama/llama-3.3-70b:free"></div>
+            <div class="fp-form-group"><label class="fp-label">API Key</label>
+              <div style="display:flex;gap:8px;"><input type="password" id="customKey" class="fp-input" placeholder="Enter API key…" autocomplete="off"><button class="btn-secondary btn-small" id="toggleCustomKey">Show</button></div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><button class="btn-secondary btn-small" id="testCustomBtn">Test &amp; Load Models</button><span id="customStatus" class="provider-status"></span></div>
+          </div>
+          <div id="panel-gemini" class="provider-panel" style="display:none;">
+            <div class="fp-form-group"><label class="fp-label">Model</label>
+              <select id="geminiModel" class="fp-input"><option value="gemini-2.5-flash">gemini-2.5-flash</option><option value="gemini-2.5-pro">gemini-2.5-pro</option><option value="gemini-2.0-flash">gemini-2.0-flash</option><option value="gemini-1.5-flash">gemini-1.5-flash</option><option value="gemini-1.5-pro">gemini-1.5-pro</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">API Key</label>
+              <div style="display:flex;gap:8px;"><input type="password" id="geminiKey" class="fp-input" placeholder="Enter API key…" autocomplete="off"><button class="btn-secondary btn-small" id="toggleGeminiKey">Show</button></div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><button class="btn-secondary btn-small" id="testGeminiBtn">Test &amp; Load Models</button><span id="geminiStatus" class="provider-status"></span></div>
+          </div>
+          <h3 style="font-size:13px;margin:14px 0 8px;">Scoring</h3>
+          <div class="fp-form-grid">
+            <div class="fp-form-group"><label class="fp-label">Score Threshold (%)</label><input type="number" id="scoreThreshold" class="fp-input" min="0" max="100" value="70" style="max-width:120px;"></div>
+            <div class="fp-form-group"><label class="fp-label">If all resumes below threshold</label>
+              <div class="radio-group">
+                <label class="radio-option"><input type="radio" name="belowThreshold" value="warn" checked><span>Warn &amp; let me decide</span></label>
+                <label class="radio-option"><input type="radio" name="belowThreshold" value="skip"><span>Auto-skip job</span></label>
+              </div></div>
+            <div class="fp-form-group"><label class="fp-label" style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="generateCoverLetter"> Generate cover letter per job</label></div>
+          </div>
+          <details class="set-advanced">
+            <summary>Advanced: model per task, custom prompts</summary>
+          <h3 class="set-h3">Model per task</h3>
+          <div class="fp-form-grid">
+            <div class="fp-form-group"><label class="fp-label">Resume scoring provider</label>
+              <select id="taskProvider-scoring" class="fp-input"><option value="">Use global</option><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="custom">Custom</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">Scoring model</label><input type="text" id="taskModel-scoring" class="fp-input" placeholder="e.g. gpt-4o-mini"></div>
+            <div class="fp-form-group"><label class="fp-label">Form autofill provider</label>
+              <select id="taskProvider-autofill" class="fp-input"><option value="">Use global</option><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="custom">Custom</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">Autofill model</label><input type="text" id="taskModel-autofill" class="fp-input" placeholder="Model override"></div>
+            <div class="fp-form-group"><label class="fp-label">Cover letters provider</label>
+              <select id="taskProvider-coverLetter" class="fp-input"><option value="">Use global</option><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="custom">Custom</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">Cover letter model</label><input type="text" id="taskModel-coverLetter" class="fp-input" placeholder="Model override"></div>
+            <div class="fp-form-group"><label class="fp-label">Question generation provider</label>
+              <select id="taskProvider-questions" class="fp-input"><option value="">Use global</option><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="custom">Custom</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">Questions model</label><input type="text" id="taskModel-questions" class="fp-input" placeholder="Model override"></div>
+            <div class="fp-form-group"><label class="fp-label">Resume tailoring provider</label>
+              <select id="taskProvider-tailor" class="fp-input"><option value="">Use global</option><option value="ollama">Ollama</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="custom">Custom</option></select></div>
+            <div class="fp-form-group"><label class="fp-label">Tailoring model</label><input type="text" id="taskModel-tailor" class="fp-input" placeholder="Model override"></div>
+          </div>
+          <button class="btn-secondary btn-small" id="copy-scoring-to-all" style="margin:8px 0;">Copy scoring setup to all tasks</button>
+          <h3 class="set-h3">Custom prompts</h3>
+          <div class="fp-form-group"><label class="fp-label">Resume scoring prompt</label><textarea id="prompt-score" class="fp-input" rows="3" placeholder="Built-in ATS scoring prompt…"></textarea>
+            <div style="display:flex;gap:8px;margin-top:4px;"><button class="btn-secondary btn-small" id="reset-prompt-score">Reset</button><span id="prompt-score-status" class="provider-status"></span></div></div>
+          <div class="fp-form-group"><label class="fp-label">Autofill mapping prompt</label><textarea id="prompt-autofill" class="fp-input" rows="3" placeholder="Built-in autofill prompt…"></textarea>
+            <div style="display:flex;gap:8px;margin-top:4px;"><button class="btn-secondary btn-small" id="reset-prompt-autofill">Reset</button><span id="prompt-autofill-status" class="provider-status"></span></div></div>
+          <div class="fp-form-group"><label class="fp-label">Cover letter prompt</label><textarea id="prompt-coverLetter" class="fp-input" rows="3" placeholder="Built-in cover letter prompt…"></textarea>
+            <div style="display:flex;gap:8px;margin-top:4px;"><button class="btn-secondary btn-small" id="reset-prompt-coverLetter">Reset</button><span id="prompt-coverLetter-status" class="provider-status"></span></div></div>
+          <details><summary>More prompts (questions, tailoring, master parse)</summary>
+            <div class="fp-form-group"><label class="fp-label">Question generation prompt</label><textarea id="prompt-questions" class="fp-input" rows="3"></textarea>
+              <div style="display:flex;gap:8px;margin-top:4px;"><button class="btn-secondary btn-small" id="reset-prompt-questions">Reset</button><span id="prompt-questions-status" class="provider-status"></span></div></div>
+            <div class="fp-form-group"><label class="fp-label">Resume tailoring prompt</label><textarea id="prompt-tailor" class="fp-input" rows="3"></textarea>
+              <div style="display:flex;gap:8px;margin-top:4px;"><button class="btn-secondary btn-small" id="reset-prompt-tailor">Reset</button><span id="prompt-tailor-status" class="provider-status"></span></div></div>
+            <div class="fp-form-group"><label class="fp-label">Master parse prompt</label><textarea id="prompt-masterParse" class="fp-input" rows="3"></textarea>
+              <div style="display:flex;gap:8px;margin-top:4px;"><button class="btn-secondary btn-small" id="reset-prompt-masterParse">Reset</button><span id="prompt-masterParse-status" class="provider-status"></span></div></div>
+          </details>
+          </details>
+          <p style="font-size:12px;color:var(--text-secondary);margin-top:10px;">Session: <span id="stat-api-calls">0</span> API calls · <span id="stat-cache-hits">0</span> cache hits</p>
+        </div>
+              </div>
+
+        <!-- Subpanel 4: Preloaded ATS Rules & Field Formats -->
+        <div id="set-subpanel-rules" class="set-subpanel">
+          <div class="fp-section-header" style="margin-bottom:12px;">
+            <div>
+              <h2 class="fp-section-title" style="font-size:16px;">Preloaded ATS Rules &amp; Site Formats</h2>
+              <p class="fp-section-subtitle">55+ built-in Simplify ATS platforms. Search any site, inspect supported domains, or click Customize to save site-specific field mappings.</p>
+            </div>
+          </div>
+
+          <div class="fp-toolbar">
+            <input type="text" id="rule-search" class="fp-search" placeholder="Search 55+ platforms (e.g. Workday, Greenhouse, Lever, Ashby, BambooHR)...">
+          </div>
+
+          <div id="preloaded-rules-list"></div>
+
+          <h3 class="set-h3" style="margin:24px 0 8px;">Custom Field Formats <span id="cf-count" class="fp-count-badge">0</span></h3>
+          <div id="cf-content">
+            <div class="fp-empty-state" id="cf-empty">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5">
+                <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>
+              </svg>
+              <p>No custom formats saved yet. Click "Customize" on any preloaded rule above to create one.</p>
+            </div>
+
+            <div class="fp-table-wrap" id="cf-table-wrap" style="display:none;">
+              <table class="fp-table" id="cf-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Hostname</th>
+                    <th>Fields</th>
+                    <th>Last Used</th>
+                    <th>Uses</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cf-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <h3 class="set-h3" style="margin:28px 0 8px;">Site Overrides <span id="so-count" class="fp-count-badge">0</span></h3>
+          <p style="font-size:12px;color:var(--text-secondary);margin:0 0 8px;">
+            Manual corrections saved from trusted edits on a form. They replay before learned formats and AI on future visits to the same page. Delete any row to let autofill decide again.
+          </p>
+          <div class="fp-toolbar" style="margin-bottom:8px;">
+            <button class="btn-secondary btn-small" id="so-export">Export JSON</button>
+            <input type="file" id="so-import" accept=".json" style="display:none;">
+            <button class="btn-secondary btn-small" id="so-import-btn">Import JSON</button>
+            <button class="btn-danger btn-small" id="so-clear-all">Clear all overrides</button>
+          </div>
+          <div id="so-list"></div>
+
+          <div class="fp-section-header" style="margin:28px 0 8px;">
+            <div>
+              <h3 class="set-h3" style="margin:0;">Site Templates &amp; Captured Rules <span id="st-count" class="fp-count-badge">0</span></h3>
+            </div>
+            <div class="fp-header-actions">
+              <input type="file" id="st-upload" accept=".json" style="display:none;">
+              <button class="btn-secondary btn-small" id="st-upload-btn">Upload template JSON</button>
+            </div>
+          </div>
+          <div id="st-list"></div>
+          <h4 style="font-size:12px;margin:16px 0 6px;color:var(--text-secondary);">Custom site rules (AI-parsed / dev-authored)</h4>
+          <div id="st-rules"></div>
+        </div>
+      </section>
+
+      <!-- Backward compatibility hidden section anchors -->
+      <div id="section-fields" style="display:none;"></div>
+      <div id="section-ai-setup" style="display:none;"></div>
+      <div id="section-site-templates" style="display:none;"></div>
+      <div id="section-custom-formats" style="display:none;"></div>
+    </main>
+  </div>
+
+  <!-- Edit Format Modal -->
+  <div id="cf-modal-overlay" class="fp-modal-overlay" style="display:none;">
+    <div class="fp-modal">
+      <div class="fp-modal-header">
+        <h2 class="fp-modal-title">Edit Custom Format</h2>
+        <button class="fp-modal-close" id="cf-modal-close">&times;</button>
+      </div>
+      <div class="fp-modal-body">
+        <div class="fp-form-group">
+          <label class="fp-label" for="cf-edit-name">Format Name</label>
+          <input type="text" id="cf-edit-name" class="fp-input" placeholder="e.g. Workday - TechCorp">
+        </div>
+
+        <div class="fp-form-group">
+          <label class="fp-label">Field Mappings</label>
+          <div class="fp-table-wrap">
+            <table class="fp-table fp-table-compact" id="cf-mappings-table">
+              <thead>
+                <tr>
+                  <th>Label</th>
+                  <th>Selector</th>
+                  <th>Profile Key</th>
+                  <th>Custom Value</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="cf-mappings-tbody"></tbody>
+            </table>
+          </div>
+          <button class="btn-secondary btn-small" id="cf-add-field-btn" style="margin-top:10px;">+ Add Field</button>
+        </div>
+      </div>
+      <div class="fp-modal-footer">
+        <button class="btn-secondary btn-small" id="cf-modal-cancel">Cancel</button>
+        <button class="btn-primary btn-small" id="cf-modal-save">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/pdf.min.js"></script>
+  <script src="modules/theme.js"></script>
+  <script src="modules/migrate.js"></script>
+  <script src="modules/analytics.js"></script>
+  <script src="modules/crypto-utils.js"></script>
+  <script src="modules/ai-settings.js"></script>
+  <script src="modules/resume-manager.js"></script>
+  <script src="modules/local-folder-source.js"></script>
+  <script src="modules/field-prefs.js"></script>
+  <script src="modules/pdf-extractor.js"></script>
+  <script src="modules/answer-bank.js"></script>
+  <script src="modules/master-doc.js"></script>
+  <script src="modules/work-auth.js"></script>
+  <script src="modules/ats-patterns.js"></script>
+  <script src="modules/site-rules-db.js"></script>
+  <script src="modules/ats-simplify.js"></script>
+  <script src="modules/custom-formats.js"></script>
+  <script src="modules/site-overrides.js"></script>
+  <script src="fullpage.js"></script>
+</body>
+</html>

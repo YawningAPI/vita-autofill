@@ -1,19 +1,19 @@
-# 📄 GitHub Pages - Privacy Policy
+# GitHub Pages - Privacy Policy
 
 Ce dossier contient la Privacy Policy hébergée sur **GitHub Pages**.
 
-## 🌐 URL Finale
+## URL Finale
 
 Une fois GitHub Pages activé, votre Privacy Policy sera accessible à :
 ```
-https://YOUR-USERNAME.github.io/AutoApplyMax/privacy-policy.html
+https://YOUR-USERNAME.github.io/Vita/privacy-policy.html
 ```
 
 Cette URL sera utilisée dans votre soumission Chrome Web Store.
 
 ---
 
-## 🚀 Comment Activer GitHub Pages ?
+## Comment Activer GitHub Pages ?
 
 ### Étape 1 : Pousser sur GitHub
 
@@ -26,8 +26,8 @@ git push origin main
 
 ### Étape 2 : Activer GitHub Pages
 
-1. Allez sur votre repository GitHub : `https://github.com/YOUR-USERNAME/AutoApplyMax`
-2. Cliquez sur **Settings** (⚙️)
+1. Allez sur votre repository GitHub : `https://github.com/YOUR-USERNAME/Vita`
+2. Cliquez sur **Settings** ()
 3. Dans le menu de gauche, cliquez sur **Pages**
 4. Dans **Source**, sélectionnez :
    - **Branch :** `main`
@@ -42,37 +42,37 @@ git push origin main
 
 ### Étape 4 : Testez l'URL
 
-Visitez : `https://YOUR-USERNAME.github.io/AutoApplyMax/privacy-policy.html`
+Visitez : `https://YOUR-USERNAME.github.io/Vita/privacy-policy.html`
 
-✅ Si la page s'affiche correctement, c'est prêt !
+ Si la page s'affiche correctement, c'est prêt !
 
 ---
 
-## 📋 Fichiers dans ce Dossier
+## Fichiers dans ce Dossier
 
 ```
 docs/
-├── index.html              - Redirige vers privacy-policy.html
-├── privacy-policy.html     - Privacy Policy complète (HTML)
-└── README.md               - Ce fichier
+ index.html              - Redirige vers privacy-policy.html
+ privacy-policy.html     - Privacy Policy complète (HTML)
+ README.md               - Ce fichier
 ```
 
 ---
 
-## 🔗 Utilisation dans Chrome Web Store
+## Utilisation dans Chrome Web Store
 
 Lorsque vous soumettez l'extension sur le Chrome Web Store, utilisez cette URL :
 
 **Privacy Policy URL :**
 ```
-https://YOUR-USERNAME.github.io/AutoApplyMax/privacy-policy.html
+https://YOUR-USERNAME.github.io/Vita/privacy-policy.html
 ```
 
 Remplacez `YOUR-USERNAME` par votre nom d'utilisateur GitHub réel.
 
 ---
 
-## 🎨 Personnalisation (Optionnelle)
+## Personnalisation (Optionnelle)
 
 ### Modifier les Liens
 
@@ -80,10 +80,10 @@ Dans `privacy-policy.html`, remplacez :
 
 ```html
 <!-- Ligne ~569 -->
-<a href="https://github.com/YOUR-USERNAME/AutoApplyMax/issues" target="_blank">GitHub Issues</a>
+<a href="https://github.com/YOUR-USERNAME/Vita/issues" target="_blank">GitHub Issues</a>
 
 <!-- Ligne ~594 -->
-<a href="https://github.com/YOUR-USERNAME/AutoApplyMax" target="_blank">GitHub</a>
+<a href="https://github.com/YOUR-USERNAME/Vita" target="_blank">GitHub</a>
 ```
 
 Par votre vrai repository URL.
@@ -102,7 +102,7 @@ background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 
 ---
 
-## ✅ Vérification
+## Vérification
 
 Avant de soumettre au Chrome Web Store :
 
@@ -115,7 +115,7 @@ Avant de soumettre au Chrome Web Store :
 
 ---
 
-## 🔄 Mises à Jour
+## Mises à Jour
 
 Pour mettre à jour la Privacy Policy :
 
@@ -131,7 +131,7 @@ Pour mettre à jour la Privacy Policy :
 
 ---
 
-## 📞 Support
+## Support
 
 Si GitHub Pages ne fonctionne pas :
 
@@ -142,10 +142,10 @@ Si GitHub Pages ne fonctionne pas :
 
 ---
 
-## 🎉 C'est Tout !
+## C'est Tout !
 
-Votre Privacy Policy est maintenant hébergée professionnellement sur GitHub Pages, gratuitement ! 🚀
+Votre Privacy Policy est maintenant hébergée professionnellement sur GitHub Pages, gratuitement ! 
 
-**URL finale :** `https://YOUR-USERNAME.github.io/AutoApplyMax/privacy-policy.html`
+**URL finale :** `https://YOUR-USERNAME.github.io/Vita/privacy-policy.html`
 
 Utilisez cette URL dans votre soumission Chrome Web Store.

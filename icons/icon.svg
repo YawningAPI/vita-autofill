@@ -1,6 +1,5 @@
-<svg width="128" height="128" xmlns="http://www.w3.org/2000/svg">
-  <rect width="128" height="128" fill="#0a66c2" rx="16"/>
-  <text x="64" y="85" font-family="Arial, sans-serif" font-size="60" fill="white" text-anchor="middle" font-weight="bold">LA</text>
-  <circle cx="100" cy="28" r="18" fill="#10b981"/>
-  <path d="M 100 22 L 100 34 M 94 28 L 106 28" stroke="white" stroke-width="3" stroke-linecap="round"/>
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <rect width="128" height="128" rx="28" fill="#0f172a"/>
+  <path d="M34 36 L64 92 L94 36" fill="none" stroke="#ffffff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="94" cy="36" r="7" fill="#93c5fd"/>
 </svg>

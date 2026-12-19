@@ -1,0 +1,54 @@
+/* Vita shared design tokens — blue + slate, clean SaaS.
+   Single source of truth. popup.css / fullpage.css import this first. */
+:root {
+  --primary: #1e40af;
+  --primary-hover: #1e3a8a;
+  --primary-soft: #dbeafe;
+  --primary-ink: #172f6e;
+
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #94a3b8;
+  --border: #e2e8f0;
+  --border-focus: #1e40af;
+
+  --st-ok: #1e40af;
+  --st-warn: #b45309;
+  --st-err: #dc2626;
+  --st-info: #1e3a8a;
+  --st-muted: #64748b;
+
+  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.04);
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  --font-stack: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+}
+
+[data-theme="dark"] {
+  --primary: #3b82f6;
+  --primary-hover: #93c5fd;
+  --primary-soft: #1e3a8a;
+  --primary-ink: #bfdbfe;
+
+  --bg-primary: #0f172a;
+  --bg-secondary: #1e293b;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
+  --border: #334155;
+  --border-focus: #3b82f6;
+
+  --st-ok: #3b82f6;
+  --st-warn: #fbbf24;
+  --st-err: #f87171;
+  --st-info: #93c5fd;
+  --st-muted: #94a3b8;
+}
