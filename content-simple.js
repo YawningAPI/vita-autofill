@@ -6,15 +6,12 @@ if (window.__vitaContentScript) {
 } else {
 window.__vitaContentScript = true;
 
-let isRunning = false;
 let config = {};
 let appliedCount = 0;
 let skippedCount = 0;
 let appliedJobs = []; // Liste des jobs appliqués pour export
 let lastActivityTime = Date.now(); // Track last activity for stuck detection
 
-// SECURITY: Ultimate protection flag - bot can ONLY run if user explicitly clicked Start
-let userExplicitlyClickedStart = false;
 let skipFieldSeq = 0;       // incremented by Skip button in Vita panel to abort stuck fields
 
 // Resume/CV data for automatic upload (legacy single-resume fallback)
@@ -428,6 +425,7 @@ function getFieldLabelText(el, container) {
 
 // Fill using React-compatible native setter (works on controlled inputs & selects)
 function fillNative(el, value) {
+  if (!vitaRun.mayWrite(el)) return false;
   if (!el || el.dataset.vitaSkipped === '1') return false;
   if (el.tagName === 'SELECT') {
     const opts = [...el.options].filter(o => o.value !== '' || o.text.trim());
@@ -495,12 +493,6 @@ const WF_CHOICE_TYPES = new Set(['select', 'combobox', 'radio', 'checkbox-group'
 // Per-page run session: prevents sending the same field twice within a step
 // (follow-up conditional fields, SPA observer retries, rescan rounds).
 const WF_SESSION = { anchor: '', sentKeys: new Set(), stepId: '' };
-let wfLoopActive = false;
-let wfPendingStepRun = false;
-let wfLastObservedStepId = '';
-let wfStepObserver = null;
-let wfStepObserverTimer = null;
-let wfStepObserverEverStarted = false;
 
 function wfNormKey(s) {
   return cleanScrapedLabelText(String(s == null ? '' : s)).toLowerCase().replace(/\s+/g, ' ').trim();
@@ -1175,6 +1167,7 @@ function wfFilledDisplay(f, fallback) {
   return wfDisplayValueForField(f) || String(fallback == null ? '' : fallback);
 }
 async function wfApplyValueToField(f, meta, rawValue, opts) {
+  if (!vitaRun.mayWrite(f.el)) return false;
   if (!f || !f.el) return false;
   const o = opts || {};
   const el = f.el;
@@ -1536,6 +1529,7 @@ async function runWholeFormAI(scannedArg, opts) {
   const t0 = Date.now();
   let resp;
   try {
+    const askedBy = vitaRun.runId;
     resp = await sendToBackground({
       type: 'generateWholeFormAutofill',
       payload,
@@ -1548,6 +1542,8 @@ async function runWholeFormAI(scannedArg, opts) {
       aiConfig,
       alreadyAnswered: Array.isArray(o.alreadyAnswered) ? o.alreadyAnswered : [],
     });
+    // Stopped or restarted while the AI was answering: those answers are no longer wanted.
+    if (!vitaRun.isActive(askedBy)) { releaseKeys(); base.stale = true; return base; }
   } catch (e) {
     releaseKeys();
     base.error = true;
@@ -1834,8 +1830,6 @@ function wfResetWholeFormSession() {
   WF_SESSION.anchor = '';
   WF_SESSION.sentKeys.clear();
   WF_SESSION.stepId = '';
-  wfLastObservedStepId = '';
-  wfPendingStepRun = false;
 }
 function wfInstallOverrideCapture() {
   if (wfCaptureInstalled || window.__vitaOverrideCapture) return;
@@ -1978,6 +1972,7 @@ async function tryAIAutofillFallback(fields, modal, sectionHint) {
       if (masterDoc && masterDoc.summary) masterSummary = String(masterDoc.summary).slice(0, 500);
     } catch (e) {}
 
+    const askedBy = vitaRun.runId;
     const response = await sendToBackground({
       type: 'generateAutofillMapping',
       fieldDescriptions,
@@ -1989,6 +1984,7 @@ async function tryAIAutofillFallback(fields, modal, sectionHint) {
       extra: { job: jobCtx, masterSummary },
       aiConfig,
     });
+    if (!vitaRun.isActive(askedBy)) return;
 
     if (!response?.success || !response.mappings?.length) {
       log(` AI autofill returned no mappings`);
@@ -2691,24 +2687,150 @@ function pageHasForm() {
 }
 
 /** Every page fill ends here: one page, then it is the user's turn. */
-async function endPageFill({ message, kind, filled = 0, t0, ats }) {
-  isRunning = false;
-  userExplicitlyClickedStart = false;
-  wfLoopActive = false;
-  wfMarkCurrentStepObserved();
+async function endPageFill(runId, { message, kind, filled = 0, t0, ats, watch = false }) {
   document.getElementById('vita-fill-progress')?.remove();
-  try { await chrome.storage.local.set({ isRunning: false }); } catch (e) {}
+  if (!vitaRun.isActive(runId)) return; // stopped, or a newer run took over
   try {
     window.VITA_ANALYTICS?.track('fill_complete', { site: location.hostname, ats: ats ? ats.id : undefined,
       custom: ats && ats.custom ? 1 : 0, fieldsFilled: filled, steps: 1, ms: Date.now() - t0 });
   } catch (e) {}
-  try { chrome.runtime.sendMessage({ type: 'botStopped' }); } catch (e) {}
-  if (vitaPanel.isOpen()) vitaPanel.done(message, kind);
   log(` ${message}`);
+  runMessage = { text: message, kind };
+  vitaRun.set(runId, watch ? 'watching' : 'done');
+  watchPage(runId, ats);
+}
+
+// ─── Run control ────────────────────────────────────────────────────────────
+
+let runMessage = {};
+let currentPass = Promise.resolve();
+
+vitaRun.onChange(state => {
+  const running = vitaRun.running;
+  if (state === 'filling') runMessage = {};
+  if (state === 'stopped') runMessage = { text: 'Stopped. The form keeps what was filled.' };
+  if (vitaPanel.isOpen()) vitaPanel.run(state, runMessage.text, state === 'watching' ? undefined : runMessage.kind);
+  chrome.storage.local.set({ isRunning: running }).catch(() => {});
+  if (running !== wasRunning) chrome.runtime.sendMessage({ type: running ? 'botStarted' : 'botStopped', state }).catch(() => {});
+  else chrome.runtime.sendMessage({ type: 'runState', state }).catch(() => {});
+  wasRunning = running;
+});
+let wasRunning = false;
+
+function stopRun() {
+  unwatchPage();
+  vitaRun.stop();
+  document.getElementById('vita-fill-progress')?.remove();
+  log(' Stopped by user');
+}
+
+/** Fill the page in view. An earlier pass that is still winding down goes first. */
+function startPageFill() {
+  unwatchPage();
+  const before = currentPass;
+  const runId = vitaRun.begin();
+  wfResetWholeFormSession();
+  wfInstallOverrideCapture();
+  currentPass = (async () => {
+    await Promise.race([before, wait(3000)]);
+    try { if (typeof loadCustomSiteRules === 'function') await loadCustomSiteRules(); } catch (e) {}
+    if (!vitaRun.isActive(runId)) return;
+    const ats = detectATS(location.hostname);
+    log(ats ? ` Detected platform: ${ats.name}` : ` No rules for ${location.hostname}; reading the form by its labels`);
+    await (ats ? fillPlatformPage(ats, runId) : fillUnknownPage(runId));
+  })().catch(e => {
+    log(` Fill error: ${e.message}`);
+    runMessage = { text: `Something went wrong while filling. ${CHECK_PAGE_TEXT}`, kind: 'warn' };
+    vitaRun.set(runId, 'done');
+  });
+}
+
+// ─── Watch the page after a fill ────────────────────────────────────────────
+
+const WATCH_MS = 30000;
+let pageWatch = null;
+
+/** Questions on the page now, by wording rather than element, so a re-render
+ *  that swaps the inputs is not mistaken for new questions. */
+function pageQuestionKeys() {
+  return new Set(vitaScanFields().map(f => [wfNormKey(f.label), wfNormKey(f.section), f.type, f.occurrence || 1].join('|')));
+}
+
+function unwatchPage() {
+  if (!pageWatch) return;
+  pageWatch.observer.disconnect();
+  clearTimeout(pageWatch.settle);
+  clearTimeout(pageWatch.expiry);
+  pageWatch = null;
+}
+
+function restartWatchExpiry(w) {
+  clearTimeout(w.expiry);
+  w.expiry = setTimeout(() => { if (vitaRun.state === 'watching') vitaRun.set(w.runId, 'done'); }, WATCH_MS);
+}
+
+function watchPage(runId, ats) {
+  unwatchPage();
+  const w = pageWatch = { runId, ats, seen: pageQuestionKeys(), wasConfirmation: isConfirmationPage(), busy: false };
+  const ours = n => { const el = n.nodeType === 1 ? n : n.parentElement; return !!(el && el.closest('[id^="vita-"]')); };
+  w.observer = new MutationObserver(muts => {
+    if (muts.every(m => ours(m.target) || (m.type === 'childList' && m.addedNodes.length + m.removedNodes.length > 0
+      && [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && String(n.id).startsWith('vita-'))))) return;
+    clearTimeout(w.settle);
+    w.settle = setTimeout(() => checkWatchedPage(w), 800);
+  });
+  w.observer.observe(document.body, { childList: true, subtree: true, attributes: true,
+    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'disabled'] });
+  restartWatchExpiry(w);
+}
+
+async function checkWatchedPage(w) {
+  if (w !== pageWatch || w.busy) return;
+  const now = pageQuestionKeys();
+  const kept = [...w.seen].filter(k => now.has(k)).length;
+  const newStep = w.seen.size ? kept < w.seen.size / 2 : now.size > 0;
+
+  // The old form is gone and the page says so: the user submitted it.
+  if (w.seen.size && newStep && !w.wasConfirmation && ((w.ats && isATSDone(w.ats)) || isConfirmationPage())) {
+    unwatchPage();
+    await recordATSApplication(w.ats || { id: 'unknown', name: location.hostname });
+    runMessage = { text: 'Application submitted. Vita added it to your history.' };
+    if (vitaRun.state === 'done') vitaPanel.run('done', runMessage.text);
+    else vitaRun.set(w.runId, 'done');
+    return;
+  }
+  const fresh = [...now].filter(k => !w.seen.has(k));
+  if (!fresh.length) return;
+  if (newStep || vitaRun.state !== 'watching') {
+    vitaRun.set(w.runId, 'done');
+    if (vitaPanel.isOpen()) vitaPanel.offerFillPage();
+    return;
+  }
+  w.busy = true;
+  const { text, kind } = runMessage;
+  vitaRun.set(w.runId, 'filling');
+  vitaPanel.status('Filling new fields');
+  await fillNewFields(w.ats);
+  w.busy = false;
+  if (w !== pageWatch) return;
+  w.seen = pageQuestionKeys();
+  runMessage = { text, kind };
+  if (vitaRun.set(w.runId, 'watching')) restartWatchExpiry(w);
+}
+
+/** Follow-up for fields that appeared on the same page. Repeated sections,
+ *  skills and uploads are left alone, since running them twice adds duplicates. */
+async function fillNewFields(ats) {
+  try {
+    await applySiteOverrides(vitaScanFields());
+    if (ats) fillATSForm(ats, buildProfileForAI(), null);
+    await fillRemainingWithRescan(ats ? ats.name : location.hostname);
+    fillEEODecline(document.body);
+  } catch (e) { log(` New fields: ${e.message}`); }
 }
 
 /** Fill the page in view on a known platform. Never advances or submits. */
-async function fillPlatformPage(atsConfig) {
+async function fillPlatformPage(atsConfig, runId) {
   // Documents are picked in parallel and never hold up field filling: the
   // upload step waits at most a moment for them, then carries on without.
   let docs = { resume: null, coverLetter: null };
@@ -2739,14 +2861,14 @@ async function fillPlatformPage(atsConfig) {
   if (isATSDone(atsConfig)) {
     log(' This page is already a confirmation page');
     await recordATSApplication(atsConfig);
-    await endPageFill({ message: 'This application is already submitted.', t0: loopT0, ats: atsConfig });
+    await endPageFill(runId, { message: 'This application is already submitted.', t0: loopT0, ats: atsConfig });
     return;
   }
 
   await wait(1500); // Let dynamic content settle
 
   if (!pageHasForm()) {
-    await endPageFill({ message: NO_FORM_TEXT, kind: 'warn', t0: loopT0, ats: atsConfig });
+    await endPageFill(runId, { message: NO_FORM_TEXT, kind: 'warn', t0: loopT0, ats: atsConfig });
     return;
   }
 
@@ -2783,7 +2905,7 @@ async function fillPlatformPage(atsConfig) {
         profile: VitaSimplifyProfile.buildSimplifyProfile(profile, simplifySpec.values, docs),
         docs: () => applyDocOverride(docs),
         enabled: (field, keyPath) => VitaSimplifyProfile.simplifyFieldEnabled(keyPath ? keyPath.split(/[.[]/)[0] : field),
-        stopped: () => !isRunning,
+        stopped: () => !vitaRun.isActive(runId),
         skipToken: () => skipFieldSeq,
         onSkipField: (lbl) => {
           if (lbl && !skippedLabels.includes(lbl)) skippedLabels.push(lbl);
@@ -2875,9 +2997,9 @@ async function fillPlatformPage(atsConfig) {
 
   loopFilledTotal += eeoFilled;
   const captcha = typeof hasCaptchaChallenge === 'function' && hasCaptchaChallenge() ? ' Solve the CAPTCHA first.' : '';
-  await endPageFill({
+  await endPageFill(runId, {
     message: `${filledText(loopFilledTotal)}${lowConfidenceSummary()}${regionMismatchNote}.${captcha} ${CHECK_PAGE_TEXT}`,
-    filled: loopFilledTotal, t0: loopT0, ats: atsConfig,
+    filled: loopFilledTotal, t0: loopT0, ats: atsConfig, watch: true,
   });
 }
 
@@ -2954,6 +3076,7 @@ function _isExperienceDescriptionTextarea(ta) {
 }
 
 function _applyVerifiedDescription(ta) {
+  if (!vitaRun.mayWrite(ta)) return false;
   if (!ta || typeof vitaFormatBulletDescription !== 'function') return false;
   const raw = ta.value || '';
   if (!raw.trim()) return false;
@@ -3048,7 +3171,7 @@ async function fillRemainingWithRescan(sectionHint, opts) {
   const skipAI = !!(opts && opts.skipAI);
   let filled = 0;
   let remaining = collectUnfilledFields();
-  for (let round = 0; round <= 3 && isRunning; round++) {
+  for (let round = 0; round <= 3 && vitaRun.running; round++) {
     // Every round: label pass first (catches fields revealed by earlier answers).
     filled += await runLabelPass();
     const before = collectUnfilledFields();
@@ -3297,83 +3420,9 @@ async function wfRunWholeFormFollowUps(initialRes, knownIds, overrideRes, profil
   }
   return { filled: totalFilled, lowConfidence: allLow, answers: allAnswers, stale };
 }
-function wfMarkCurrentStepObserved() {
-  try {
-    if (typeof vitaScanFields === 'function') {
-      wfLastObservedStepId = wfStepIdFromScanned(vitaScanFields());
-    }
-  } catch (e) {}
-  wfPendingStepRun = false;
-}
-function wfStepObserverCheck() {
-  if (!wfStepObserverEverStarted || wfLoopActive) return;
-  if (typeof isConfirmationPage === 'function') {
-    try { if (isConfirmationPage()) return; } catch (e) {}
-  }
-  let fields = [];
-  try { fields = typeof vitaScanFields === 'function' ? vitaScanFields() : []; } catch (e) {}
-  if (!fields.length) return;
-  const stepId = wfStepIdFromScanned(fields);
-  if (!wfLastObservedStepId) { wfLastObservedStepId = stepId; return; }
-  if (stepId === wfLastObservedStepId) return;
-  wfLastObservedStepId = stepId;
-  log(' SPA step change detected — running fill on the new step');
-  wfLoopActive = true;
-  isRunning = true;
-  userExplicitlyClickedStart = true;
-  try { chrome.storage.local.set({ isRunning: true }); } catch (e) {}
-  try { chrome.runtime.sendMessage({ type: 'botStarted' }); } catch (e) {}
-  Promise.resolve().then(() => fillUnknownPage()).catch(e => {
-    wfLoopActive = false;
-    log(` SPA step rerun error: ${e.message}`);
-  });
-}
-function wfInstallStepObserver() {
-  if (wfStepObserverEverStarted || typeof MutationObserver === 'undefined') return;
-  const root = document.body || document.documentElement;
-  if (!root) return;
-  wfStepObserverEverStarted = true;
-  const inVitaUi = (node) => {
-    try {
-      const el = node && node.nodeType === 1 ? node : (node && node.parentElement);
-      return !!(el && el.closest && el.closest('[id^="vita-"], #vita-panel, .vita-panel'));
-    } catch (e) { return false; }
-  };
-  wfStepObserver = new MutationObserver((muts) => {
-    let relevant = false;
-    for (const m of muts) {
-      if (m.type === 'attributes') {
-        const name = String(m.attributeName || '');
-        if (name.startsWith('data-vita')) continue;
-        if (inVitaUi(m.target)) continue;
-        relevant = true; break;
-      }
-      if (m.type === 'childList') {
-        if (inVitaUi(m.target)) continue;
-        let real = false;
-        for (const n of m.addedNodes) {
-          if (n.nodeType === 1 || n.nodeType === 3) { real = true; break; }
-        }
-        if (real) { relevant = true; break; }
-      }
-    }
-    if (!relevant) return;
-    if (wfStepObserverTimer) clearTimeout(wfStepObserverTimer);
-    wfStepObserverTimer = setTimeout(() => {
-      wfStepObserverTimer = null;
-      wfStepObserverCheck();
-    }, 800);
-  });
-  wfStepObserver.observe(root, {
-    childList: true, subtree: true,
-    attributes: true,
-    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'aria-selected', 'aria-current', 'disabled', 'role'],
-  });
-}
 
 /** Fill the page in view on a site Vita has no rules for. Never advances or submits. */
-async function fillUnknownPage() {
-  wfLoopActive = true;
+async function fillUnknownPage(runId) {
   log(' Unknown site: filling this page');
   if (typeof vitaClearFillReport === 'function') vitaClearFillReport();
 
@@ -3386,17 +3435,17 @@ async function fillUnknownPage() {
   await wait(1200);
   if (isConfirmationPage()) {
     log(' Confirmation page detected — application complete');
-    await endPageFill({ message: 'This application is already submitted.', t0: loopT0 });
+    await endPageFill(runId, { message: 'This application is already submitted.', t0: loopT0 });
     return;
   }
   if (!pageHasForm()) {
-    await endPageFill({ message: NO_FORM_TEXT, kind: 'warn', t0: loopT0 });
+    await endPageFill(runId, { message: NO_FORM_TEXT, kind: 'warn', t0: loopT0 });
     return;
   }
 
   // One page only. The second attempt is for a page that changed while the AI
   // was answering, which makes those answers unusable.
-  for (let attempt = 1; attempt <= 2 && isRunning; attempt++) {
+  for (let attempt = 1; attempt <= 2 && vitaRun.isActive(runId); attempt++) {
     updateActivity();
     const profile = buildProfileForAI();
     const allFields = enumerateVisibleFields();
@@ -3508,9 +3557,9 @@ async function fillUnknownPage() {
     break;
   }
 
-  await endPageFill({
+  await endPageFill(runId, {
     message: `${filledText(loopFilledTotal)}${lowConfidenceSummary()}. ${CHECK_PAGE_TEXT}`,
-    filled: loopFilledTotal, t0: loopT0,
+    filled: loopFilledTotal, t0: loopT0, watch: true,
   });
 }
 
@@ -3615,7 +3664,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         // stop here before any platform detection.
         if (/(^|\.)linkedin\.com$/i.test(location.hostname)) {
           vitaPanel.open();
-          vitaPanel.done("Vita doesn't fill LinkedIn Easy Apply. Use Apply on the company's own site, then press Start there.", 'warn');
+          vitaPanel.run('done', "Vita doesn't fill LinkedIn Easy Apply. Use Apply on the company's own site, then press Start there.", 'warn');
           sendResponse({ success: true, running: false, message: 'LinkedIn is not supported' });
           return;
         }
@@ -3668,13 +3717,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         try {
           if (typeof vitaPanel !== 'undefined') {
             vitaPanel.open();
-            vitaPanel.onStop(async () => {
-              isRunning = false;
-              userExplicitlyClickedStart = false;
-              await chrome.storage.local.set({ isRunning: false });
-              vitaPanel.done('Stopped. The form keeps what was filled.', 'err');
-              try { chrome.runtime.sendMessage({ type: 'botStopped' }); } catch (e) {}
-            });
+            vitaPanel.onStop(stopRun);
+            vitaPanel.onFillPage(startPageFill);
             if (typeof vitaPanel.onSkip === 'function') {
               vitaPanel.onSkip(() => {
                 skipFieldSeq++;
@@ -3685,66 +3729,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           }
         } catch (e) {}
 
-        // SECURITY: Set both protection flags
-        isRunning = true;
-        userExplicitlyClickedStart = true; // CRITICAL: Only set when user clicks Start
-        wfResetWholeFormSession();
-        wfLoopActive = false;
-        try { wfInstallOverrideCapture(); } catch (e) {}
-
-        log(' Bot started by USER');
-        log(' Security flags set: isRunning=true, userExplicitlyClickedStart=true');
-
-        // Update storage
-        await chrome.storage.local.set({ isRunning: true });
-
-        // Send response before starting main loop
-        sendResponse({ success: true, message: 'Bot started' });
-
-        // Notify popup that bot has started
-        try {
-          chrome.runtime.sendMessage({ type: 'botStarted' });
-        } catch (e) {
-          // Popup may be closed
-        }
-
-        // Route based on detected site type
-        const hostname = window.location.hostname;
-        try {
-          if (typeof loadCustomSiteRules === 'function') await loadCustomSiteRules();
-        } catch (e) {}
-        const atsConfig = (typeof detectATS === 'function') ? detectATS(hostname) : null;
-
-        if (atsConfig) {
-          log(` Detected ATS: ${atsConfig.name} — running ATS filler loop`);
-          wfInstallOverrideCapture();
-          fillPlatformPage(atsConfig);
-        } else {
-          log(` Unknown site (${hostname}) — running whole-form AI fill`);
-          wfInstallOverrideCapture();
-          wfInstallStepObserver();
-          fillUnknownPage();
-        }
+        startPageFill();
+        sendResponse({ success: true, message: 'Filling this page' });
       } else if (request.action === 'status') {
-        sendResponse({ running: isRunning && userExplicitlyClickedStart });
+        sendResponse({ running: vitaRun.running, state: vitaRun.state });
       } else if (request.action === 'stop') {
-        isRunning = false;
-        userExplicitlyClickedStart = false; // Clear security flag
-        try { if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) vitaPanel.done('Stopped. The form keeps what was filled.', 'err'); } catch (e) {}
-        log(' Bot stopped by user');
-        log(' Security flags cleared: isRunning=false, userExplicitlyClickedStart=false');
-
-        // Update storage
-        await chrome.storage.local.set({ isRunning: false });
-
-        sendResponse({ success: true, message: 'Bot stopped' });
-
-        // Notify popup that bot has stopped
-        try {
-          chrome.runtime.sendMessage({ type: 'botStopped' });
-        } catch (e) {
-          // Popup may be closed
-        }
+        stopRun();
+        sendResponse({ success: true, message: 'Stopped' });
       } else if (request.action === 'capture') {
         // Site template capture mode — no autofill, just snapshot structure.
         try {
@@ -3844,10 +3835,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 // Bot will ONLY start when user explicitly clicks "Start" button
 (async () => {
   try {
-    // CRITICAL: Clear ALL security flags
-    isRunning = false;
-    userExplicitlyClickedStart = false;
-
     // PURGE: Clean any residual running state from storage
     await chrome.storage.local.set({ isRunning: false });
 
@@ -3859,7 +3846,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
     console.log('%c BOT STATUS: STOPPED (Waiting for START button)', 'background: #ff9800; color: white; font-weight: bold; padding: 4px 8px; border-radius: 3px;');
     log('ℹ Content script loaded - Bot ready (NOT running)');
-    log(' Security initialized: isRunning=false, userExplicitlyClickedStart=false');
     log(` Current stats: Applied ${appliedCount}, Skipped ${skippedCount}`);
     log(' Waiting for user to click START button...');
   } catch (error) {

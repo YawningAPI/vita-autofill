@@ -129,18 +129,22 @@ async function vitaInjectAllFrames(tabId) {
 
 // Running state comes from the active tab's content script (per tab). No
 // script on the page, or no answer, means nothing is running there.
+const RUN_LABELS = { idle: 'Ready', filling: 'Filling', watching: 'Filling new fields', done: 'Done', stopped: 'Stopped' };
+let runState = 'idle';
 async function loadRunningState() {
   isRunning = false;
+  runState = 'idle';
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id && /^https?:/.test(tab.url || '')) {
       const frameId = await vitaActiveFrameId(tab.id);
       const resp = await chrome.tabs.sendMessage(tab.id, { action: 'status' }, { frameId });
       isRunning = !!resp?.running;
+      runState = resp?.state || 'idle';
     }
   } catch (e) { /* not injected */ }
   updateButtons();
-  updateStatusDisplay(isRunning ? 'Running' : 'Stopped', isRunning);
+  updateStatusDisplay(RUN_LABELS[runState], isRunning);
 }
 
 // Load config on startup
@@ -929,7 +933,7 @@ function detectSupportedSite(url) {
 
 // Injected on Start, in order .
 const CONTENT_SCRIPT_FILES = [
-  'modules/analytics.js', 'modules/safe-click.js', 'modules/jd-extractor.js', 'modules/resume-scorer.js',
+  'modules/analytics.js', 'modules/safe-click.js', 'modules/run-state.js', 'modules/jd-extractor.js', 'modules/resume-scorer.js',
   'modules/local-folder-source.js', 'modules/cover-letter.js', 'modules/custom-formats.js',
   'modules/theme.js', 'modules/cv-picker.js', 'modules/vita-panel.js', 'modules/field-taxonomy.js', 'modules/answer-bank.js',
   'modules/field-prefs.js', 'modules/ats-patterns.js', 'modules/field-scanner.js', 'modules/site-rules-db.js', 'modules/work-auth.js',
@@ -1018,7 +1022,7 @@ async function handleStart() {
       console.log('Bot started successfully:', response.message);
       isRunning = response.running !== false;
       updateButtons();
-      updateStatusDisplay(isRunning ? 'Running' : 'Stopped', isRunning);
+      updateStatusDisplay(RUN_LABELS[isRunning ? 'filling' : 'done'], isRunning);
     }
 
     await new Promise(resolve => setTimeout(resolve, 300));
@@ -1105,14 +1109,11 @@ chrome.runtime.onMessage.addListener((request) => {
     const ac = document.getElementById('applied-count'); if (ac) ac.textContent = request.count;
   } else if (request.type === 'updateSkippedCount') {
     const sc = document.getElementById('skipped-count'); if (sc) sc.textContent = request.count;
-  } else if (request.type === 'botStarted') {
-    isRunning = true;
+  } else if (request.type === 'botStarted' || request.type === 'botStopped' || request.type === 'runState') {
+    runState = request.state || (request.type === 'botStarted' ? 'filling' : 'stopped');
+    isRunning = runState === 'filling' || runState === 'watching';
     updateButtons();
-    updateStatusDisplay('Running', true);
-  } else if (request.type === 'botStopped') {
-    isRunning = false;
-    updateButtons();
-    updateStatusDisplay('Stopped', false);
+    updateStatusDisplay(RUN_LABELS[runState], isRunning);
   } else if (request.type === 'logEntry') {
     const logsTab = document.getElementById('logs-tab');
     if (logsTab && logsTab.classList.contains('active')) {

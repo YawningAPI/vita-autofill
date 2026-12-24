@@ -74,6 +74,7 @@
     const o = opts || {};
     if (!el || el.nodeType !== 1 || !PURPOSES.has(purpose)) return false;
     const target = resolve(el);
+    if (window.vitaRun && !vitaRun.mayWrite(target.control || target)) return false; // stopped, or the user's own answer
     const ruleNamed = o.ruleNamed === true;
     if (!allowed(el, target, purpose, ruleNamed)) {
       console.warn('[Vita] click refused:', purpose, (el.textContent || el.id || el.tagName).trim().slice(0, 60));

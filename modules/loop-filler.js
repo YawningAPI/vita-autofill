@@ -93,6 +93,7 @@
   }
 
   function fillOne(el, value) {
+    if (!vitaRun.mayWrite(el)) return false;
     if (typeof fillElement === 'function') { fillElement(el, value); return; }
     try {
       const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;

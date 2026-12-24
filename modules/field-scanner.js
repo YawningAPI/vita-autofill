@@ -556,6 +556,7 @@
 
   // ── Fill + verify ──────────────────────────────────────────────────────────
   function setNativeValue(el, value) {
+    if (!vitaRun.mayWrite(el)) return false;
     const win = (el.ownerDocument && el.ownerDocument.defaultView) || window;
     const proto = el.tagName === 'TEXTAREA' ? win.HTMLTextAreaElement.prototype
       : el.tagName === 'SELECT' ? win.HTMLSelectElement.prototype : win.HTMLInputElement.prototype;
@@ -598,6 +599,7 @@
    * only on success; a failure bumps vitaTries (3 strikes → skipped).
    */
   function fillTextAndVerify(el, value) {
+    if (!vitaRun.mayWrite(el)) return false;
     if (!el || value === undefined || value === null || value === '') return false;
     if (el.dataset.vitaSkipped === '1') return false;
     const v = String(value);

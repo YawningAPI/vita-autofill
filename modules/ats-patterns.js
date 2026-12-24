@@ -496,6 +496,7 @@ function _ccControlAlreadySet(ctrl, parts) {
  * Returns a Promise<boolean>.
  */
 async function vitaSetPhoneCountryControl(ctrl, parts) {
+  if (!vitaRun.mayWrite(ctrl)) return false;
   if (!ctrl || !parts || !parts.cc) return false;
   try {
     if (_ccControlAlreadySet(ctrl, parts)) return true;
@@ -1043,6 +1044,7 @@ function _matchOptionElement(optEls, { value, label, profile, isEEO }) {
 }
 
 async function selectCustomDropdownOption(el, opts) {
+  if (!vitaRun.mayWrite(el)) return false;
   if (!el || el.dataset.vitaSkipped === '1') return false;
   if (el.tagName === 'SELECT') {
     const optEls = [...el.options];
@@ -1445,6 +1447,7 @@ function pickValuesDisplay(mapping, profile) {
 }
 
 function fillSelectByPrefix(sel, display) {
+  if (!vitaRun.mayWrite(sel)) return false;
   const want = String(display || '').trim().toLowerCase();
   if (!want) return false;
   const opts = [...sel.options];
@@ -1466,6 +1469,7 @@ const VITA_COUNTRY_ALIASES = {
 };
 
 function fillCountrySelect(sel, value) {
+  if (!vitaRun.mayWrite(sel)) return false;
   const want = String(value || '').trim().toLowerCase();
   if (!want) return false;
   const cands = new Set([want]);
@@ -1487,6 +1491,7 @@ function fillCountrySelect(sel, value) {
 }
 
 function fillEEOElement(el) {
+  if (!vitaRun.mayWrite(el)) return false;
   if (!el || !isRendered(el) || el.dataset.vitaFilled || el.dataset.vitaSkipped === '1') return false;
   if ((parseInt(el.dataset.vitaTries || '0', 10) || 0) >= 3) { el.dataset.vitaSkipped = '1'; return false; }
   if (typeof vitaIsFieldEnabled === 'function' && !vitaIsFieldEnabled('eeo')) return false;
@@ -1575,6 +1580,12 @@ function fillStaticXPathFields(atsConfig, profile, coverLetter) {
  * @param {string|null} coverLetter
  * @returns {number} count of fields filled
  */
+/** Already answered, by the user or the site. Country-code controls are set elsewhere. */
+function hasOwnValue(el) {
+  if (el.tagName === 'SELECT') return el.selectedIndex > 0 && !!el.value;
+  return !!String(el.value || '').trim();
+}
+
 function fillATSForm(atsConfig, profile, coverLetter) {
   let filled = 0;
   const container = document.body;
@@ -1598,6 +1609,7 @@ function fillATSForm(atsConfig, profile, coverLetter) {
         const els = container.querySelectorAll(sel);
         for (const el of els) {
           if (!el.offsetParent) continue;
+          if (hasOwnValue(el)) break;
           fillElement(el, value);
           filled++;
           break;
@@ -1612,7 +1624,7 @@ function fillATSForm(atsConfig, profile, coverLetter) {
     if (!value) continue;
     try {
       const el = container.querySelector(mapping.selector);
-      if (el && el.offsetParent) { fillElement(el, value); filled++; }
+      if (el && el.offsetParent && !hasOwnValue(el)) { fillElement(el, value); filled++; }
     } catch (e) {}
   }
 
@@ -1624,7 +1636,7 @@ function fillATSForm(atsConfig, profile, coverLetter) {
     if (ynMap.invert) answer = !answer;
     try {
       const el = container.querySelector(`[data-automation-id="${ynMap.autoId}"]`);
-      if (el && el.offsetParent) { fillElement(el, answer ? 'Yes' : 'No'); filled++; }
+      if (el && el.offsetParent && !hasOwnValue(el)) { fillElement(el, answer ? 'Yes' : 'No'); filled++; }
     } catch (e) {}
   }
 
@@ -1652,7 +1664,7 @@ function fillATSForm(atsConfig, profile, coverLetter) {
   const selects = [...container.querySelectorAll('select')];
   for (const sel of selects) {
     if (!sel.offsetParent) continue;
-    if (sel.value && sel.selectedIndex > 0) continue; // already chosen
+    if ((sel.value && sel.selectedIndex > 0) || !vitaRun.mayWrite(sel)) continue; // already chosen
 
     const labelEl = sel.id ? container.querySelector(`label[for="${sel.id}"]`) : null;
     const labelText = (
@@ -1975,6 +1987,7 @@ function resolveProfileValue(mapping, profile, coverLetter, el) {
 }
 
 function fillElement(el, value) {
+  if (!vitaRun.mayWrite(el)) return false;
   try {
     if (el.tagName === 'SELECT') {
       const opt = [...el.options].find(o =>

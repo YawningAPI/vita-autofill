@@ -149,12 +149,13 @@ def panel_text(page):
 
 
 def wait_idle(page, timeout=30000):
-    """Wait until Vita stops reporting that it is running."""
+    """Wait until the current fill pass has ended (Vita may still watch the page)."""
     for _ in range(timeout // 100):
-        if not status(page)['running']:
+        s = status(page)
+        if s.get('state', 'filling' if s['running'] else 'done') != 'filling':
             return
         page.wait_for_timeout(100)
-    raise AssertionError('Vita is still running')
+    raise AssertionError('Vita is still filling')
 
 
 CASES = []

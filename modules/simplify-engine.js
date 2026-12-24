@@ -150,6 +150,7 @@
   function evOpts(o) { return o || { bubbles: true, cancelable: true }; }
 
   function setNative(el, v) {
+    if (!vitaRun.mayWrite(el)) return false;
     const own = Object.getOwnPropertyDescriptor(el, 'value')?.set;
     const proto = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;
     if (own && proto && own !== proto) proto.call(el, v);
@@ -177,6 +178,7 @@
   }
 
   async function typeInto(el, value, o) {
+    if (!vitaRun.mayWrite(el)) return false;
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
     const opts = evOpts(o);
     const v = String(value ?? '');
@@ -217,6 +219,7 @@
   }
 
   async function selectIn(el, value, o, optionEl) {
+    if (!vitaRun.mayWrite(el)) return false;
     if (!(el instanceof HTMLSelectElement)) return false;
     const opts = evOpts(o);
     const opt = optionEl instanceof HTMLOptionElement ? optionEl : matchOption([...el.options].filter(x => x.value !== '' || x.text.trim()), value);
@@ -234,6 +237,7 @@
   }
 
   async function check(el, value, o) {
+    if (!vitaRun.mayWrite(el)) return false;
     if (!el) return false;
     const opts = evOpts(o);
     const want = value === undefined ? true : !!value;
@@ -264,6 +268,7 @@
   let bridgeSeq = 0;
   function bridge(method, el, payload) {
     // The bridge runs in the page's own world, past vitaSafeClick.
+    if (!vitaRun.mayWrite(el)) return Promise.resolve({ ok: false, error: 'not allowed' });
     if (vitaIsNavigationControl(el)) return Promise.resolve({ ok: false, error: 'navigation control' });
     return new Promise(resolve => {
       const id = 'b' + Date.now().toString(36) + (bridgeSeq++);

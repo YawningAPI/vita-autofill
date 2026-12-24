@@ -127,6 +127,7 @@
 
   // Returns true when the value stuck (read back), marking the field filled.
   function fillElement(el, value) {
+    if (!vitaRun.mayWrite(el)) return false;
     const tag = el.tagName.toLowerCase();
     if (tag === 'select') {
       const opt = Array.from(el.options).find(o =>

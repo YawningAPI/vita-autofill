@@ -17,6 +17,7 @@
   let collapsed = false;
   let stopHandler = null;
   let skipHandler = null;
+  let fillPageHandler = null;
   let docPickHandler = null;
   const docPickers = {};
   let simplifyObserver = null;
@@ -156,6 +157,7 @@
     if (act === 'collapse') setCollapsed(true);
     else if (act === 'close') close();
     else if (act === 'stop') { if (typeof stopHandler === 'function') stopHandler(); }
+    else if (act === 'fill-page') { if (typeof fillPageHandler === 'function') fillPageHandler(); }
     else if (act === 'skip') { if (typeof skipHandler === 'function') skipHandler(); }
     else if (act === 'change') toggleDocPicker(e.target.closest('[data-kind]').dataset.kind);
     else if (act === 'details') { state.showDetails = !state.showDetails; renderReport(); }
@@ -176,7 +178,7 @@
   function renderStatus() {
     if (!root) return;
     els.status.textContent = state.status;
-    els.pill.textContent = { ok: 'Done', warn: 'Review', err: 'Stopped', info: 'Filling' }[state.kind] || 'Filling';
+    els.pill.textContent = { watching: 'Filling new fields', stopped: 'Stopped', done: state.kind === 'warn' ? 'Review' : 'Done' }[state.run] || 'Filling';
     els.pill.className = 'pill ' + (state.kind || 'info');
     const pct = state.total ? Math.min(100, Math.round((state.filled / state.total) * 100)) : 0;
     els.bar.style.width = pct + '%';
@@ -261,6 +263,8 @@
     if (!root) return;
     if (mode === 'running') {
       els.foot.innerHTML = `<button class="btn" data-act="skip" title="Skip current field / step">Skip</button><button class="btn" data-act="stop">Stop</button>`;
+    } else if (mode === 'offer') {
+      els.foot.innerHTML = `<button class="btn primary" data-act="fill-page">Fill this page</button><button class="btn" data-act="close">Close</button>`;
     } else {
       els.foot.innerHTML = `<button class="btn" data-act="close">Close</button>`;
     }
@@ -275,9 +279,8 @@
     state.choices = null;
     state.report = [];
     state.filled = state.total = state.remaining = 0;
-    status('Starting autofill…', 'info');
+    run('filling', 'Starting autofill…');
     renderDocs(); renderNeeds(); renderActivity(); renderReport();
-    renderFoot('running');
     setCollapsed(false);
   }
 
@@ -288,7 +291,9 @@
     els = {};
   }
 
+  // Progress text from a fill pass; late messages can't cover a finished state.
   function status(text, kind) {
+    if (state.run !== 'filling') return;
     state.status = text;
     if (kind) state.kind = kind;
     renderStatus();
@@ -319,14 +324,29 @@
     renderActivity();
   }
 
-  function done(text, kind) {
-    if (state.kind === 'err' && (kind || 'ok') !== 'err') return; // keep "Stopped" visible
-    status(text, kind || 'ok');
-    renderFoot('idle');
+  /** Show the run controller's state (run-state.js). text is optional. */
+  function run(next, text, kind) {
+    state.run = next;
+    state.offer = false;
+    if (text) state.status = text;
+    state.kind = kind || { filling: 'info', watching: 'info', stopped: 'err' }[next] || 'ok';
+    renderStatus();
+    renderFoot(next === 'filling' || next === 'watching' ? 'running' : 'idle');
   }
 
+  /** A new step is showing: the user decides when Vita fills it. */
+  function offerFillPage() {
+    state.run = 'done';
+    state.kind = 'warn';
+    state.offer = true;
+    state.status = 'There are new questions on this page. Press "Fill this page" when you are ready.';
+    renderStatus();
+    renderFoot('offer');
+  }
+
+  function onFillPage(fn) { fillPageHandler = fn; }
   function onStop(fn) { stopHandler = fn; }
   function onSkip(fn) { skipHandler = fn; }
 
-  window.vitaPanel = { open, close, status, progress, docs, docChoices, onDocPick, report, needs, activity, done, onStop, onSkip, isOpen: () => !!host };
+  window.vitaPanel = { open, close, status, progress, docs, docChoices, onDocPick, report, needs, activity, run, offerFillPage, onFillPage, onStop, onSkip, isOpen: () => !!host };
 })();
