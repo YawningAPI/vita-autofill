@@ -6,21 +6,26 @@ import { callAI, testConnection, getOllamaModels, getGeminiModels, getOpenAIMode
 
 // ── Install ───────────────────────────────────────────────────────────────────
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.local.set({
-    isRunning: false,
-    appliedCount: 0,
-    skippedCount: 0,
-    appliedJobs: [],
-    onboardingCompleted: false,
-    resumeLibrary: [],
-    coverLetterLibrary: [],
-    scoreCache: {},
-    coverLetterCache: {},
-    apiKeys: {},
-    aiSessionStats: { apiCalls: 0, cacheHits: 0 },
-    currentScoringResult: null,
-  });
+const STORAGE_DEFAULTS = {
+  appliedCount: 0,
+  skippedCount: 0,
+  appliedJobs: [],
+  onboardingCompleted: false,
+  resumeLibrary: [],
+  coverLetterLibrary: [],
+  scoreCache: {},
+  coverLetterCache: {},
+  apiKeys: {},
+  aiSessionStats: { apiCalls: 0, cacheHits: 0 },
+  currentScoringResult: null,
+};
+
+// Also fires on every update and developer reload, so only fill in what is
+// missing: the user's CVs, keys and history must survive.
+chrome.runtime.onInstalled.addListener(async () => {
+  const saved = await chrome.storage.local.get(Object.keys(STORAGE_DEFAULTS));
+  const missing = Object.fromEntries(Object.entries(STORAGE_DEFAULTS).filter(([k]) => saved[k] === undefined));
+  await chrome.storage.local.set({ ...missing, isRunning: false });
 });
 
 const simplifyRuleCache = {};
