@@ -181,7 +181,7 @@ def main():
                 here = [t for t in tb if os.path.basename(t.filename).startswith('test_')]
                 if here:
                     print(f'      line {here[-1].lineno}: {here[-1].line}')
-                print(f'      {type(err).__name__}: {str(err)[:600]}', flush=True)
+                print(f'      {type(err).__name__}: {str(err).splitlines()[0][:400] if str(err) else ''}', flush=True)
             for page in [pg for ctx in browser.contexts for pg in ctx.pages]:
                 page.close()
         browser.close()
