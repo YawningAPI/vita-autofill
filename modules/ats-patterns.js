@@ -918,8 +918,7 @@ async function openAndCollectDropdown(el) {
   if (!optEls.length) {
     try {
       el.focus();
-      el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      vitaSafeClick(el, 'open-dropdown');
+      vitaSafeClick(el, 'open-dropdown', { press: true });
     } catch (e) {}
     await new Promise(r => setTimeout(r, 240));
     optEls = collectDropdownOptionElements(el);
@@ -930,7 +929,7 @@ async function openAndCollectDropdown(el) {
 async function inspectDropdownOptions(el) {
   let texts = collectDropdownOptions(el);
   if (texts.length) return texts;
-  if (!el || el.tagName === 'SELECT') return texts;
+  if (!el || el.tagName === 'SELECT' || !vitaMayClick(el, 'open-dropdown')) return texts;
   const optEls = await openAndCollectDropdown(el);
   texts = optEls.map(_dropdownOptText).filter(t => t && !/^(select|choose|--|please select|none selected)/i.test(t));
   try {
@@ -1056,13 +1055,14 @@ async function selectCustomDropdownOption(el, opts) {
     el.dataset.vitaFilled = '1';
     return true;
   }
+  if (!vitaMayClick(el, 'open-dropdown')) return false;
   const optEls = await openAndCollectDropdown(el);
   const hit = _matchOptionElement(optEls, opts || {});
   if (hit) {
     try { hit.el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     try {
-      hit.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      vitaSafeClick(hit.el, 'option');
+      const picked = vitaSafeClick(hit.el, 'option', { press: true });
+      if (!picked) return false;
     } catch (e) {}
     await new Promise(r => setTimeout(r, 80));
     try {
@@ -1205,7 +1205,7 @@ function _fillYesNoGeneric(profile) {
     const answer = qType ? resolveYesNoAnswer(qType, profile) : null;
     if (!answer) return;
     const match = [...sel.options].find(o => matchYesNoOption(o.text, answer));
-    if (match) { sel.value = match.value; sel.dispatchEvent(new Event('change', { bubbles: true })); filled++; }
+    if (match && vitaRun.mayWrite(sel)) { sel.value = match.value; sel.dispatchEvent(new Event('change', { bubbles: true })); filled++; }
   });
   return filled;
 }
@@ -1214,8 +1214,11 @@ function _fillYesNoGeneric(profile) {
  * Returns true if current page looks like a submission confirmation.
  */
 function isConfirmationPage() {
-  const text = document.body.innerText.toLowerCase();
-  return /thank\s*you.*(?:application|applying|submitt)|application.*(?:received|submitted|complete)|successfully\s*(?:applied|submitted)/i.test(text);
+  // Whole phrases only: forms often say "application ... complete" or
+  // "applications submitted after Friday" while still waiting to be filled.
+  const text = (document.body.innerText || '').toLowerCase();
+  const says = /thanks? (you )?for (applying|submitting|your application)|\b(your|the) application (has been |was |is )?(successfully )?(submitted|received|sent)\b|^\W*application (successfully )?(submitted|received|sent|complete)\W*$|successfully (applied|submitted)/m.test(text);
+  return says && vitaScanFields({ withSection: false }).length <= 1; // a newsletter box may remain
 }
 
 // ─── Shared question-type detection ─────────────────────────────────────────
@@ -1902,6 +1905,7 @@ function hasAttachedFile(input) {
  */
 function attachDocsToFileInputs(resumeDoc, coverDoc, root) {
   const out = { resume: 0, coverLetter: 0, kept: [] };
+  if (!vitaRun.mayWrite(null)) return out;
   if (typeof vitaIsFieldEnabled === 'function') {
     if (!vitaIsFieldEnabled('resume')) resumeDoc = null;
     if (!vitaIsFieldEnabled('coverLetter')) coverDoc = null;
@@ -1928,6 +1932,7 @@ function attachDocsToFileInputs(resumeDoc, coverDoc, root) {
 /** Shared DataTransfer upload into a resolved file input. Accepts raw base64
  *  or a data: URL (library entries store data URLs). */
 function uploadFileToInput(input, base64, fileName, mimeType) {
+  if (!vitaRun.mayWrite(input)) return false;
   try {
     const byteStr = atob(String(base64).split(',').pop());
     const arr = new Uint8Array(byteStr.length);
@@ -1951,6 +1956,8 @@ function uploadFileToInput(input, base64, fileName, mimeType) {
  * Check whether a Workday-style done/confirmation page is showing.
  */
 function isATSDone(atsConfig) {
+  // A form still waiting to be filled is not a confirmation, whatever it says.
+  if (vitaScanFields({ withSection: false }).length > 1) return false;
   for (const xp of (atsConfig.doneXpaths || [])) {
     try {
       // Rules like //*[contains(., "submitted")] also match every ancestor and

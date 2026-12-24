@@ -176,7 +176,8 @@
     let filled = 0;
     let added = 0;
     const maxEntries = Math.min(entries.length, 10); // safety cap
-    for (let i = 0; i < maxEntries; i++) {
+    const run = vitaRun.runId;
+    for (let i = 0; i < maxEntries && vitaRun.runId === run; i++) {
       let rows = rowsIn(section);
       let row = rows[Math.min(i, rows.length - 1)];
       if (i >= rows.length) {
@@ -186,6 +187,7 @@
         if (!vitaSafeClick(addBtn, 'add-row')) break;
         await wait(600);
         await waitForNewRow(section, before);
+        if (vitaRun.runId !== run) break; // stopped or restarted while the row was loading
         rows = rowsIn(section);
         row = rows[rows.length - 1];
         added++;
@@ -245,7 +247,9 @@
         // Heuristic: container mentions skills
         const ctx = (input.closest('fieldset, section, div[class]') || {}).textContent || '';
         if (!/skill/i.test(ctx + ' ' + (input.getAttribute('placeholder') || ''))) continue;
+        const run = vitaRun.runId;
         for (const skill of skills.slice(0, 15)) {
+          if (vitaRun.runId !== run) return added;
           fillOne(input, String(skill));
           await wait(700);
           const listbox = document.querySelector('[role="listbox"]');

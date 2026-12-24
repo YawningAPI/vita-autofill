@@ -1530,7 +1530,7 @@ async function runWholeFormAI(scannedArg, opts) {
   let resp;
   try {
     const askedBy = vitaRun.runId;
-    resp = await sendToBackground({
+    resp = await untilRunEnds(sendToBackground({
       type: 'generateWholeFormAutofill',
       payload,
       userProfile: profile,
@@ -1541,7 +1541,7 @@ async function runWholeFormAI(scannedArg, opts) {
       hostname: location.hostname,
       aiConfig,
       alreadyAnswered: Array.isArray(o.alreadyAnswered) ? o.alreadyAnswered : [],
-    });
+    }));
     // Stopped or restarted while the AI was answering: those answers are no longer wanted.
     if (!vitaRun.isActive(askedBy)) { releaseKeys(); base.stale = true; return base; }
   } catch (e) {
@@ -1973,7 +1973,7 @@ async function tryAIAutofillFallback(fields, modal, sectionHint) {
     } catch (e) {}
 
     const askedBy = vitaRun.runId;
-    const response = await sendToBackground({
+    const response = await untilRunEnds(sendToBackground({
       type: 'generateAutofillMapping',
       fieldDescriptions,
       userProfile: buildProfileForAI(),
@@ -1983,7 +1983,7 @@ async function tryAIAutofillFallback(fields, modal, sectionHint) {
       hostname,
       extra: { job: jobCtx, masterSummary },
       aiConfig,
-    });
+    }));
     if (!vitaRun.isActive(askedBy)) return;
 
     if (!response?.success || !response.mappings?.length) {
@@ -2414,6 +2414,7 @@ function composeRightToWorkText({ bankText, region, visaType, visaTypeOther, cou
 // select / radio group / custom listbox. Runs AFTER AI mapping as a hard
 // override so custom prompts can never self-identify the user.
 function fillEEODecline(container) {
+  if (!vitaRun.mayWrite(null)) return 0;
   if (typeof VITA_TAXONOMY === 'undefined') return 0;
   if (typeof vitaIsFieldEnabled === 'function' && !vitaIsFieldEnabled('eeo')) return 0;
   let filled = 0;
@@ -2703,6 +2704,10 @@ async function endPageFill(runId, { message, kind, filled = 0, t0, ats, watch = 
 // ─── Run control ────────────────────────────────────────────────────────────
 
 let runMessage = {};
+
+/** Wait for a slow reply, but not beyond the run that asked for it. */
+const untilRunEnds = reply => Promise.race([reply, vitaRun.ended()]);
+
 let currentPass = Promise.resolve();
 
 vitaRun.onChange(state => {
@@ -2732,10 +2737,13 @@ function startPageFill() {
   wfResetWholeFormSession();
   wfInstallOverrideCapture();
   currentPass = (async () => {
-    await Promise.race([before, wait(3000)]);
+    // Writing stays off until the earlier pass has ended; the cap only guards against a hang.
+    await Promise.race([before, wait(20000)]);
+    vitaRun.release(runId);
     try { if (typeof loadCustomSiteRules === 'function') await loadCustomSiteRules(); } catch (e) {}
     if (!vitaRun.isActive(runId)) return;
     const ats = detectATS(location.hostname);
+    watchPage(runId, ats);
     log(ats ? ` Detected platform: ${ats.name}` : ` No rules for ${location.hostname}; reading the form by its labels`);
     await (ats ? fillPlatformPage(ats, runId) : fillUnknownPage(runId));
   })().catch(e => {
@@ -2771,17 +2779,36 @@ function restartWatchExpiry(w) {
 
 function watchPage(runId, ats) {
   unwatchPage();
-  const w = pageWatch = { runId, ats, seen: pageQuestionKeys(), wasConfirmation: isConfirmationPage(), busy: false };
+  const w = pageWatch = { runId, ats, seen: pageQuestionKeys(), els: vitaScanFields({ withSection: false }).map(f => f.el),
+    wasConfirmation: isConfirmationPage(), busy: false };
   const ours = n => { const el = n.nodeType === 1 ? n : n.parentElement; return !!(el && el.closest('[id^="vita-"]')); };
   w.observer = new MutationObserver(muts => {
     if (muts.every(m => ours(m.target) || (m.type === 'childList' && m.addedNodes.length + m.removedNodes.length > 0
       && [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && String(n.id).startsWith('vita-'))))) return;
+    if (vitaRun.state === 'filling') { endIfPageMovedOn(w); return; }
     clearTimeout(w.settle);
     w.settle = setTimeout(() => checkWatchedPage(w), 800);
   });
   w.observer.observe(document.body, { childList: true, subtree: true, attributes: true,
     attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-expanded', 'disabled'] });
-  restartWatchExpiry(w);
+  if (vitaRun.state === 'watching') restartWatchExpiry(w);
+}
+
+/** The user clicked Next before the fill finished: leave the new step alone. */
+function endIfPageMovedOn(w) {
+  const shown = el => el.isConnected && el.getClientRects().length > 0;
+  if (!w.els.length || w.els.filter(shown).length >= w.els.length / 2) return;
+  const now = pageQuestionKeys();
+  if (!now.size) return; // between steps
+  if ([...w.seen].filter(k => now.has(k)).length >= w.seen.size / 2) { // same questions, re-rendered
+    w.els = vitaScanFields({ withSection: false }).map(f => f.el);
+    return;
+  }
+  log(' The page moved to a new step during the fill; leaving it for you');
+  document.getElementById('vita-fill-progress')?.remove();
+  w.runId = vitaRun.interrupt();
+  clearTimeout(w.settle);
+  w.settle = setTimeout(() => checkWatchedPage(w), 800);
 }
 
 async function checkWatchedPage(w) {
@@ -2810,10 +2837,12 @@ async function checkWatchedPage(w) {
   const { text, kind } = runMessage;
   vitaRun.set(w.runId, 'filling');
   vitaPanel.status('Filling new fields');
-  await fillNewFields(w.ats);
+  currentPass = fillNewFields(w.ats);
+  await currentPass;
   w.busy = false;
   if (w !== pageWatch) return;
   w.seen = pageQuestionKeys();
+  w.els = vitaScanFields({ withSection: false }).map(f => f.el);
   runMessage = { text, kind };
   if (vitaRun.set(w.runId, 'watching')) restartWatchExpiry(w);
 }
@@ -2858,15 +2887,15 @@ async function fillPlatformPage(atsConfig, runId) {
 
   updateActivity();
 
-  if (isATSDone(atsConfig)) {
+  await wait(1500); // Let dynamic content settle
+
+  if (!vitaRun.isActive(runId)) return;
+  if (isATSDone(atsConfig) || isConfirmationPage()) {
     log(' This page is already a confirmation page');
     await recordATSApplication(atsConfig);
     await endPageFill(runId, { message: 'This application is already submitted.', t0: loopT0, ats: atsConfig });
     return;
   }
-
-  await wait(1500); // Let dynamic content settle
-
   if (!pageHasForm()) {
     await endPageFill(runId, { message: NO_FORM_TEXT, kind: 'warn', t0: loopT0, ats: atsConfig });
     return;
@@ -2925,6 +2954,7 @@ async function fillPlatformPage(atsConfig, runId) {
 
   // Fill visible form fields using hardcoded patterns, then by label for
   // anything the site map missed (basic details never depend on AI).
+  if (!vitaRun.isActive(runId)) return;
   let filledCount = overrideFilled + engineFilled + fillATSForm(atsConfig, profile, coverLetter);
   if (typeof fillWithGenericFormatPaced === 'function') filledCount += await fillWithGenericFormatPaced(profile, pacePause);
   else {
@@ -2932,11 +2962,13 @@ async function fillPlatformPage(atsConfig, runId) {
     if (typeof fillCustomDropdownsAsync === 'function') filledCount += await fillCustomDropdownsAsync(document.body, profile);
   }
   // Label pass: every field still empty, read by its label (rules are a speed-up only).
+  if (!vitaRun.isActive(runId)) return;
   filledCount += await runLabelPass();
   loopFilledTotal += filledCount;
   log(` filled ${filledCount} field${filledCount === 1 ? '' : 's'}`);
 
   // Multi-entry work/education loops ("Add Another") + skills picker
+  if (!vitaRun.isActive(runId)) return;
   if (typeof fillLoopSections === 'function') {
     const loops = await fillLoopSections(profile);
     if (loops.work.filled > 0) log(` Work history: filled ${loops.work.filled} (+${loops.work.added} rows)`);
@@ -2947,6 +2979,7 @@ async function fillPlatformPage(atsConfig, runId) {
       if (loops.education.added > 0) window.VITA_ANALYTICS?.track('loop_rows_added', { site: window.location.hostname, kind: 'education', rows: loops.education.added });
     } catch (e) {}
   }
+  if (!vitaRun.isActive(runId)) return;
   if (typeof fillSkillsPicker === 'function') {
     const added = await fillSkillsPicker(profile);
     if (added > 0) log(` Skills picker: added ${added}`);
@@ -2955,6 +2988,7 @@ async function fillPlatformPage(atsConfig, runId) {
   // Resume into the ATS's known input first, then any remaining resume /
   // cover-letter inputs. Inputs that already hold a file are skipped.
   await Promise.race([docsReady, wait(2500)]);
+  if (!vitaRun.isActive(runId)) return;
   const resume = applyDocOverride(docs).resume;
   if (resume && (atsConfig.fileInput || atsConfig.fileInputXpath)) {
     const uploaded = uploadResumeToATS(atsConfig, resume.fileBase64,
@@ -2973,6 +3007,7 @@ async function fillPlatformPage(atsConfig, runId) {
 
   // Location autocomplete (Lever et al.): pick a suggestion so the hidden
   // location id is set, otherwise the field may not validate on submit.
+  if (!vitaRun.isActive(runId)) return;
   await fillLocationAutocomplete(atsConfig);
 
   // AI for what's left (incl. radios / checkboxes), then rescan for
@@ -2985,6 +3020,7 @@ async function fillPlatformPage(atsConfig, runId) {
   loopFilledTotal += rest.filled;
 
   // EEO fuzzy-decline hard override (runs after AI so prompts can't self-identify)
+  if (!vitaRun.isActive(runId)) return;
   const eeoFilled = fillEEODecline(document.body);
   if (eeoFilled > 0) {
     log(` EEO decline-to-answer: filled ${eeoFilled}`);
@@ -3322,6 +3358,12 @@ function collectUnfilledFieldsLegacy() {
 
 /** Record completed ATS application in storage */
 async function recordATSApplication(atsConfig) {
+  // Read the saved list again: another tab may have added to it.
+  const saved = await chrome.storage.local.get(['appliedJobs', 'appliedCount']);
+  appliedJobs = saved.appliedJobs || [];
+  appliedCount = saved.appliedCount || 0;
+  const DAY = 24 * 60 * 60 * 1000;
+  if (appliedJobs.some(j => j.url === location.href && j.title === (document.title || 'Unknown Position') && Date.now() - new Date(j.date) < DAY)) return;
   const job = {
     id: Date.now(),
     date: new Date().toISOString(),
@@ -3335,7 +3377,7 @@ async function recordATSApplication(atsConfig) {
   appliedJobs = [...appliedJobs, job];
   appliedCount++;
   await chrome.storage.local.set({ appliedJobs, appliedCount });
-  try { chrome.runtime.sendMessage({ type: 'incrementCount' }); } catch (e) {}
+  updateAppliedCount();
   log(` Recorded ATS application: ${job.title}`);
 }
 
@@ -3438,6 +3480,7 @@ async function fillUnknownPage(runId) {
     await endPageFill(runId, { message: 'This application is already submitted.', t0: loopT0 });
     return;
   }
+  if (!vitaRun.isActive(runId)) return;
   if (!pageHasForm()) {
     await endPageFill(runId, { message: NO_FORM_TEXT, kind: 'warn', t0: loopT0 });
     return;
@@ -3477,6 +3520,7 @@ async function fillUnknownPage(runId) {
       }
     } catch (e) {}
 
+    if (!vitaRun.isActive(runId)) return;
     let filledThisStep = overrideRes.filled + customFilled;
     const remainingBeforeAI = collectUnfilledFields();
     showFillProgressBar(filledThisStep, remainingBeforeAI.length, Math.max(totalFields, filledThisStep + remainingBeforeAI.length));
@@ -3542,8 +3586,11 @@ async function fillUnknownPage(runId) {
     }
 
     // EEO fuzzy-decline hard override + loop sections + skills (unknown sites too)
+    if (!vitaRun.isActive(runId)) return;
     if (typeof fillLoopSections === 'function') await fillLoopSections(profile);
+    if (!vitaRun.isActive(runId)) return;
     if (typeof fillSkillsPicker === 'function') await fillSkillsPicker(profile);
+    if (!vitaRun.isActive(runId)) return;
     fillEEODecline(document.body);
 
     // Iterative learning: harvest ALL page questions (incl. filled + radios)
@@ -3552,6 +3599,7 @@ async function fillUnknownPage(runId) {
 
     // Resume + cover letter into visible file inputs (user-attached kept)
     await Promise.race([docsReady, wait(2500)]);
+    if (!vitaRun.isActive(runId)) return;
     attachDocsForStep(docs);
 
     break;

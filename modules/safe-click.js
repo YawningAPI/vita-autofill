@@ -65,10 +65,16 @@
     return answers || !readsAsNavigation(control);
   }
 
+  /** Would vitaSafeClick accept this? For events that travel another way. */
+  function vitaMayClick(el, purpose) {
+    return !!el && el.nodeType === 1 && vitaRun.mayWrite(el) && allowed(el, resolve(el), purpose, false);
+  }
+
   /**
    * Click el if it is safe for the stated purpose; returns whether it was clicked.
    * opts.ruleNamed: a site rule names this exact Add button (add-row only).
    * opts.perform(target): the caller's own event sequence instead of click().
+   * opts.press: send mousedown first, for lists that open or pick on it.
    */
   function vitaSafeClick(el, purpose, opts) {
     const o = opts || {};
@@ -80,8 +86,8 @@
       console.warn('[Vita] click refused:', purpose, (el.textContent || el.id || el.tagName).trim().slice(0, 60));
       return false;
     }
-    const perform = () => { if (typeof o.perform === 'function') o.perform(target); else target.click(); };
-    if (ruleNamed && purpose === 'add-row') { perform(); return true; }
+    const perform = () => { if (typeof o.perform === 'function') o.perform(target); else { if (o.press) target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); target.click(); } };
+    if (ruleNamed && purpose === 'add-row') { vitaRun.permitSubmit(perform); return true; }
     const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
     window.addEventListener('submit', block, true);
     try { perform(); } finally { window.removeEventListener('submit', block, true); }
@@ -89,5 +95,6 @@
   }
 
   window.vitaIsNavigationControl = vitaIsNavigationControl;
+  window.vitaMayClick = vitaMayClick;
   window.vitaSafeClick = vitaSafeClick;
 })();

@@ -162,9 +162,7 @@
 
   async function clickEl(el, o, purpose) {
     if (!el) return false;
-    // A rule step that would advance or submit is the user's to take. Report it
-    // as done so the field the rule just filled isn't counted as failed.
-    if (vitaIsNavigationControl(el)) return true;
+    if (!vitaMayClick(el, purpose)) return 'skip'; // advancing or submitting is the user's step
     const opts = evOpts(o);
     return vitaSafeClick(el, purpose, { perform: t => {
       const press = () => (t.click ? t.click() : t.dispatchEvent(new MouseEvent('click', opts)));
@@ -268,8 +266,7 @@
   let bridgeSeq = 0;
   function bridge(method, el, payload) {
     // The bridge runs in the page's own world, past vitaSafeClick.
-    if (!vitaRun.mayWrite(el)) return Promise.resolve({ ok: false, error: 'not allowed' });
-    if (vitaIsNavigationControl(el)) return Promise.resolve({ ok: false, error: 'navigation control' });
+    if (!vitaMayClick(el, 'choice')) return Promise.resolve({ ok: false, error: 'not allowed' });
     return new Promise(resolve => {
       const id = 'b' + Date.now().toString(36) + (bridgeSeq++);
       el.setAttribute('data-vita-bridge', id);
@@ -389,6 +386,7 @@
   };
 
   function dispatchNamed(a) {
+    if (!vitaMayClick(a.el, 'choice')) return 'skip';
     if (a.event === 'click') return clickEl(a.el, { ...evOpts(a.eventOptions), clickOnly: true }, 'choice');
     const o = evOpts(a.eventOptions);
     const ev = (o.key !== undefined || o.keyCode !== undefined) ? new KeyboardEvent(a.event, o) : new Event(a.event, o);
@@ -624,6 +622,7 @@
 
   async function runActions(found, spec, value, env, startAt, shouldSkip) {
     const actions = spec.actions || [];
+    let acted = false;
     for (let i = startAt || 0; i < actions.length; i++) {
       if (env.stopped() || (shouldSkip && shouldSkip())) return 'skipped';
       const a = actions[i];
@@ -684,6 +683,9 @@
         await env.pause('action');
         if (env.stopped() || (shouldSkip && shouldSkip())) return 'skipped';
         const ok = await fillFound(target, { ...spec, ...ms, actions: undefined }, v, env, { method: a.method || env.rule.defaultMethod, event: a.event, eventOptions: a.eventOptions });
+        // Skipping a closing "Next" doesn't undo the field this rule just filled.
+        if (ok === 'skip' && acted && !vitaMayClick(target.el, 'choice')) continue;
+        if (ok === true) acted = true;
         if (ok !== true && !a.allowFailure) return ok === 'skip' ? 'skip' : false;
       }
     }

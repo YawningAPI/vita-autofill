@@ -15,7 +15,8 @@
     listeners.forEach(fn => { try { fn(state); } catch (e) { console.warn('[Vita] run listener', e); } });
   }
 
-  const EDITABLE = 'input, select, textarea, [contenteditable="true"], [role="combobox"]';
+  const WIDGET = '[role="combobox"], [role="radio"], [role="checkbox"], [role="switch"], [aria-haspopup="listbox"]';
+  const EDITABLE = `input, select, textarea, [contenteditable="true"], ${WIDGET}`;
   const isTick = el => el.tagName === 'INPUT' && /^(checkbox|radio)$/.test(el.type);
   const KEYS_THAT_DONT_EDIT = new Set(['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape', 'CapsLock']);
 
@@ -26,7 +27,7 @@
     if (e.type === 'keydown' && KEYS_THAT_DONT_EDIT.has(e.key)) return;
     const el = e.composedPath().find(n => n.nodeType === 1 && n.matches(EDITABLE));
     if (!el) return;
-    const custom = !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.getAttribute('role') === 'combobox';
+    const custom = !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.matches(WIDGET);
     if (e.type === 'change' && el.tagName !== 'SELECT') return;
     if (e.type === 'click' && !isTick(el)) return;
     if (e.type === 'pointerdown' && !custom) return;
@@ -34,22 +35,68 @@
   }
   ['keydown', 'paste', 'drop', 'change', 'click', 'pointerdown'].forEach(t => window.addEventListener(t, remember, true));
 
+  // One pick answers the whole group, so its siblings are the user's as well.
+  function isEdited(el) {
+    if (!el) return false;
+    if (edited.has(el)) return true;
+    if (el.tagName === 'INPUT' && el.type === 'radio' && el.name) {
+      return [...el.getRootNode().querySelectorAll('input[type="radio"]')].some(r => r.name === el.name && r.form === el.form && edited.has(r));
+    }
+    const group = el.getAttribute && el.getAttribute('role') === 'radio' && el.closest('[role="radiogroup"]');
+    return !!group && [...group.querySelectorAll('[role="radio"]')].some(r => edited.has(r));
+  }
+
+  // Setting a value can make the page submit itself (onchange="form.submit...").
+  // While Vita is at work, only a submit the user has just asked for goes through.
+  const USER_SUBMIT_MS = 10000; // sites often validate for a while first
+  let userSubmitAt = -Infinity;
+  let permitted = false;
+  const noteUserSubmit = e => {
+    if (!e.isTrusted || (e.type === 'keydown' && e.key !== 'Enter')) return;
+    const el = e.composedPath()[0];
+    const ctl = el && el.closest && el.closest('button, a, input, [role="button"]');
+    if (e.type === 'keydown' || (ctl && window.vitaIsNavigationControl && vitaIsNavigationControl(ctl))) userSubmitAt = Date.now();
+  };
+  window.addEventListener('click', noteUserSubmit, true);
+  window.addEventListener('keydown', noteUserSubmit, true);
+  window.addEventListener('submit', e => {
+    const working = state === 'filling' || state === 'watching';
+    if (!working || permitted || Date.now() - userSubmitAt < USER_SUBMIT_MS) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    console.warn('[Vita] stopped the page from submitting itself during a fill');
+  }, true);
+
+  // Writing is off from the moment a run is cut short until the next one is
+  // released, so a pass still winding down cannot touch the page.
+  let halted = false;
+  const enders = new Set();
+  const endRun = () => { runId++; enders.forEach(fn => fn()); enders.clear(); };
+
   window.vitaRun = {
     get state() { return state; },
     get runId() { return runId; },
     get running() { return state === 'filling' || state === 'watching'; },
-    begin() { runId++; change('filling'); return runId; },
+    begin() { halted = true; endRun(); change('filling'); return runId; },
+    /** The earlier pass has finished: let this run write. */
+    release(id) { if (id === runId && state === 'filling') halted = false; },
     /** Ignored unless id is the current run and it has not been stopped. */
     set(id, next) {
       if (id !== runId || state === 'stopped') return false;
       change(next);
       return true;
     },
-    stop() { runId++; change('stopped'); },
+    stop() { halted = true; endRun(); change('stopped'); },
+    /** The page moved on mid-fill: end this run without marking it stopped. */
+    interrupt() { halted = true; endRun(); change('done'); return runId; },
+    /** Resolves when the current run is over, so slow waits can be abandoned. */
+    ended: () => new Promise(resolve => enders.add(resolve)),
+    /** For an Add button that a site rule names although it submits. */
+    permitSubmit(fn) { permitted = true; try { fn(); } finally { permitted = false; } },
     isActive: id => id === runId && (state === 'filling' || state === 'watching'),
     onChange(fn) { listeners.push(fn); },
-    isUserEdited: el => !!el && edited.has(el),
+    isUserEdited: isEdited,
     /** Every writer asks this first. */
-    mayWrite: el => state !== 'stopped' && !(el && edited.has(el)),
+    mayWrite: el => !halted && !isEdited(el),
   };
 })();
