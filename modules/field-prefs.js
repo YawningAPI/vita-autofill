@@ -61,7 +61,7 @@
       synonyms: ['how did you hear', 'referral source', 'where did you find'] },
 
     { id: 'legallyAuthorized', group: 'Work authorization', label: 'Authorized to work', keys: ['legallyAuthorized'],
-      canonical: 'Are you legally authorized to work', qtypes: ['legallyAuthorized'],
+      canonical: 'Are you legally authorized to work', qtypes: ['legallyAuthorized', 'authorizedNoSponsor'],
       synonyms: ['authorized to work', 'eligible to work', 'right to work'] },
     { id: 'visaSponsorship', group: 'Work authorization', label: 'Visa sponsorship (now / future)', keys: ['visaSponsorship', 'sponsorshipFuture'],
       canonical: 'Will you require visa sponsorship', qtypes: ['visaSponsorship', 'sponsorshipFuture'],

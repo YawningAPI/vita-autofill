@@ -711,6 +711,7 @@ function wfIsFieldExcludedFromAI(f, label) {
   const raw = [label, el.name, el.id, el.getAttribute('aria-label') || ''].join(' ');
   if (WF_CAPTCHA_RE.test(raw)) return true;
   if (label && typeof VITA_TAXONOMY !== 'undefined' && VITA_TAXONOMY.isEEOQuestion && VITA_TAXONOMY.isEEOQuestion(label)) return true;
+  if (vitaIsUnansweredFact(f, buildProfileForAI(), config.answerBank || [])) return true; // the AI would only be guessing
   try {
     if (f.els && f.els.length > 1) {
       const anyEnabled = f.els.some(x => !x.disabled && !(x.closest && x.closest('fieldset[disabled]')));
@@ -1873,6 +1874,8 @@ function wfInstallOverrideCapture() {
 
 async function tryAIAutofillFallback(fields, modal, sectionHint) {
   if (typeof vitaIsLabelDisabled === 'function') fields = fields.filter(f => !vitaIsLabelDisabled(f.label));
+  const factsProfile = buildProfileForAI();
+  fields = fields.filter(f => !vitaIsUnansweredFact({ ...f, type: f.scanType || f.type }, factsProfile, config.answerBank || []));
   if (!aiConfig?.enabled || fields.length === 0) return;
   lastLowConfidence = [];
 
@@ -2305,23 +2308,27 @@ function buildProfileForAI() {
   const visaType = bankVal('visa_type', config.visaType || '');
   // Region-aware eligibility (work-auth.js): explicit bank/Profile values win,
   // blanks fall back to status-aware defaults (e.g. OPT → future sponsorship).
+  let jobCountry = '';
+  try {
+    if (typeof extractJobCountry === 'function') jobCountry = extractJobCountry().jobCountry || '';
+  } catch (e) {}
+  // A status held in one country says nothing about a job in another.
+  const jobRegion = vitaRegionForCountry(jobCountry);
+  const statusApplies = !jobRegion || !config.workRegion || jobRegion === config.workRegion;
   let wa = null;
   try {
     if (typeof vitaDeriveWorkAuth === 'function') {
       wa = vitaDeriveWorkAuth({
         workRegion: config.workRegion || '',
-        visaType: config.visaType || '',
+        visaType: statusApplies ? config.visaType || '' : '',
         visaTypeOther: config.visaTypeOther || '',
-        sponsorshipOverride: bankVal('sponsorship_now', '') || config.visaSponsorship || '',
-        sponsorshipFutureOverride: bankVal('sponsorship_future', '') || '',
-        authorizedOverride: bankVal('legally_authorized', '') || config.legallyAuthorized || '',
+        // Only answers given on the Questions page: the old flat keys hold region presets.
+        sponsorshipOverride: bankVal('sponsorship_now', ''),
+        sponsorshipFutureOverride: bankVal('sponsorship_future', ''),
+        authorizedOverride: bankVal('legally_authorized', ''),
       });
     }
   } catch (e) { wa = null; }
-  let jobCountry = '';
-  try {
-    if (typeof extractJobCountry === 'function') jobCountry = extractJobCountry().jobCountry || '';
-  } catch (e) {}
   const rightToWorkText = composeRightToWorkText({
     bankText: bankVal('right_to_work_notes', ''),
     region: config.workRegion || '',
@@ -2330,9 +2337,9 @@ function buildProfileForAI() {
     visaType: config.visaType || '',
     visaTypeOther: config.visaTypeOther || '',
     country: config.country || '',
-    visaSponsorship: (wa && wa.sponsorshipNow) || bankVal('sponsorship_now', config.visaSponsorship || 'no'),
-    sponsorshipFuture: (wa && wa.sponsorshipFuture) || bankVal('sponsorship_future', 'no'),
-    legallyAuthorized: (wa && wa.legallyAuthorized) || bankVal('legally_authorized', config.legallyAuthorized || 'yes'),
+    visaSponsorship: (wa && wa.sponsorshipNow) || '',
+    sponsorshipFuture: (wa && wa.sponsorshipFuture) || '',
+    legallyAuthorized: (wa && wa.legallyAuthorized) || '',
   });
 
   const profile = {
@@ -2355,10 +2362,10 @@ function buildProfileForAI() {
     linkedIn: config.linkedIn || '',
     github: config.github || '',
     website: config.website || '',
-    yearsOfExperience: config.yearsOfExperience || '2',
+    yearsOfExperience: config.yearsOfExperience || '',
     expectedSalary: config.expectedSalary || '',
-    visaSponsorship: (wa && wa.sponsorshipNow) || bankVal('sponsorship_now', config.visaSponsorship || 'no'),
-    sponsorshipFuture: (wa && wa.sponsorshipFuture) || bankVal('sponsorship_future', 'no'),
+    visaSponsorship: (wa && wa.sponsorshipNow) || '',
+    sponsorshipFuture: (wa && wa.sponsorshipFuture) || '',
     visaType,
     visaTypeOther: config.visaTypeOther || '',
     visaStatusLabel: (wa && wa.statusLabel) || '',
@@ -2366,11 +2373,14 @@ function buildProfileForAI() {
     jobCountry,
     rightToWorkText,
     referralSource: bankVal('referral_source', config.referralSource || 'LinkedIn'),
-    legallyAuthorized: (wa && wa.legallyAuthorized) || bankVal('legally_authorized', config.legallyAuthorized || 'yes'),
-    willingToRelocate: bankVal('willing_relocate', config.willingToRelocate || 'yes'),
-    driversLicense: bankVal('drivers_license', config.driversLicense || 'yes'),
-    securityClearance: bankVal('security_clearance', 'no'),
+    legallyAuthorized: (wa && wa.legallyAuthorized) || '',
+    willingToRelocate: bankVal('willing_relocate', ''),
+    driversLicense: bankVal('drivers_license', ''),
+    securityClearance: bankVal('security_clearance', ''),
     remoteOnly: bankVal('remote_only', ''),
+    over18: bankVal('over_18', ''),
+    nationality: config.nationality || '',
+    nationality2: config.nationality2 || '',
     workHistory,
     education: Array.isArray(education) ? education : [],
     skills: Array.isArray(skills) ? skills : [],
@@ -2382,31 +2392,10 @@ function buildProfileForAI() {
 // to work…" style questions. Priority: user's own AnswerBank wording → their
 // free-text visa description → a phrase derived from region + visa type →
 // a neutral UK-safe fallback. Never AI-invented.
-const REGION_LABEL = { us: 'the US', uk: 'the UK', eu: 'the EU', ca: 'Canada', in: 'India', au: 'Australia' };
-const VISA_TYPE_PHRASES = {
-  us_citizen: 'I am a US citizen', green_card: 'I hold a US Green Card (permanent resident)',
-  h1b: 'I hold an H-1B visa', opt: 'I hold F-1 OPT work authorization', o1: 'I hold an O-1 visa',
-  tn: 'I hold a TN visa', uk_citizen: 'I am a British citizen', ilr: 'I hold Indefinite Leave to Remain (settled status)',
-  skilled: 'I hold a Skilled Worker visa', student: 'I hold a Student visa with work permission',
-  eu_citizen: 'I am an EU citizen', blue_card: 'I hold an EU Blue Card', national: 'I hold a national work permit',
-  ca_citizen: 'I am a Canadian citizen', pr: 'I am a permanent resident', pgwp: 'I hold a Post-Graduation Work Permit',
-  employer: 'I hold an employer-specific work permit', in_citizen: 'I am an Indian citizen', oci: 'I hold OCI status',
-  employment: 'I hold an employment visa', au_citizen: 'I am an Australian citizen', tss: 'I hold a TSS 482 visa',
-};
 function composeRightToWorkText({ bankText, region, visaType, visaTypeOther, country,
   visaSponsorship, sponsorshipFuture, legallyAuthorized }) {
-  // Region-aware composer lives in work-auth.js; keep the legacy table as an
-  // offline fallback so content contexts without the module still work.
-  if (typeof vitaComposeRightToWorkText === 'function') {
-    return vitaComposeRightToWorkText({ bankText, visaTypeOther, workRegion: region, visaType,
-      visaSponsorship, sponsorshipFuture, legallyAuthorized, country });
-  }
-  if (bankText && String(bankText).trim()) return String(bankText).trim();
-  if (visaTypeOther && String(visaTypeOther).trim()) return String(visaTypeOther).trim();
-  const place = REGION_LABEL[region] || (country ? country : 'the country of the role');
-  const phrase = VISA_TYPE_PHRASES[visaType];
-  if (phrase) return `${phrase}, and I do not require employer visa sponsorship to work in ${place}.`;
-  return `I currently hold the right to work in ${place} and do not require employer visa sponsorship.`;
+  return vitaComposeRightToWorkText({ bankText, visaTypeOther, workRegion: region, visaType,
+    visaSponsorship, sponsorshipFuture, legallyAuthorized, country });
 }
 
 // ─── EEO fuzzy-decline pass ─────────────────────────────────────────────────
@@ -2696,6 +2685,7 @@ async function endPageFill(runId, { message, kind, filled = 0, t0, ats, watch = 
       custom: ats && ats.custom ? 1 : 0, fieldsFilled: filled, steps: 1, ms: Date.now() - t0 });
   } catch (e) {}
   log(` ${message}`);
+  if (watch) listQuestionsForUser();
   runMessage = { text: message, kind };
   vitaRun.set(runId, watch ? 'watching' : 'done');
   watchPage(runId, ats);
@@ -2855,6 +2845,7 @@ async function fillNewFields(ats) {
     if (ats) fillATSForm(ats, buildProfileForAI(), null);
     await fillRemainingWithRescan(ats ? ats.name : location.hostname);
     fillEEODecline(document.body);
+    listQuestionsForUser();
   } catch (e) { log(` New fields: ${e.message}`); }
 }
 
@@ -3197,6 +3188,23 @@ async function runLabelPass() {
 
 function aiFillAvailable() { return !!(aiConfig?.enabled && aiConfig?.provider); }
 
+/** Everything still blank goes in the panel, required questions first. */
+function listQuestionsForUser() {
+  const profile = buildProfileForAI();
+  const left = vitaScanFields().filter(f => !f.filled && f.label
+    && !(f.type.startsWith('checkbox') && !f.required)
+    && !VITA_TAXONOMY.isEEOQuestion(f.label)
+    && !(typeof vitaIsLabelDisabled === 'function' && vitaIsLabelDisabled(f.label)))
+    .sort((a, b) => (b.required ? 1 : 0) - (a.required ? 1 : 0));
+  const lines = [...new Set(left.map(f => {
+    const cls = vitaClassifyField(f);
+    const hint = cls.kind === 'profile' ? vitaPlaceSuggestion(cls.key, f.options, profile) : '';
+    return `${cleanScrapedLabelText(f.label).slice(0, 90)}${f.required ? ' (required)' : ''}${hint ? ` – maybe ${hint}` : ''}`;
+  }))].slice(0, 20);
+  if (lines.length) log(` ${lines.length} question${lines.length === 1 ? '' : 's'} left for you: ${lines.slice(0, 4).join(' | ').slice(0, 160)}`);
+  if (vitaPanel.isOpen()) vitaPanel.needs(lines);
+}
+
 /**
  * AI on whatever is still empty, then watch for fields revealed by those
  * answers (MutationObserver) and run label pass + AI on them, up to 3 rounds.
@@ -3222,14 +3230,6 @@ async function fillRemainingWithRescan(sectionHint, opts) {
     const appeared = await vitaWaitForNewFields(round === 0 ? 1500 : 1000);
     if (!appeared) break;
     log(` New fields appeared after answers — rescanning (${round + 1}/3)`);
-  }
-  if ((!aiFillAvailable() || skipAI) && remaining.length) {
-    const labels = remaining.filter(f => !f.eeo).sort((a, b) => (b.required ? 1 : 0) - (a.required ? 1 : 0))
-      .map(f => f.label).filter(Boolean).slice(0, 12);
-    if (labels.length) {
-      log(`${skipAI ? 'AI fallback unavailable' : 'AI is off'} — ${labels.length} question${labels.length === 1 ? '' : 's'} left for you: ${labels.slice(0, 4).join(' | ').slice(0, 160)}`);
-      try { if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) vitaPanel.needs(labels); } catch (e) {}
-    }
   }
   // Debug view: fields filled by site rules / earlier passes appear too.
   try {
@@ -3716,7 +3716,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           sendResponse({ success: true, running: false, message: 'LinkedIn is not supported' });
           return;
         }
-        const profileKeys = ['firstName', 'middleName', 'preferredName', 'lastName', 'email', 'phone', 'phoneCountryCode',
+        const profileKeys = ['firstName', 'middleName', 'preferredName', 'lastName', 'nationality', 'nationality2', 'email', 'phone', 'phoneCountryCode',
           'addressLine1', 'addressLine2', 'city', 'county', 'country', 'state', 'zipCode',
           'currentTitle', 'linkedIn', 'github', 'website',
           'yearsOfExperience', 'expectedSalary',

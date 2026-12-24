@@ -936,7 +936,7 @@ const CONTENT_SCRIPT_FILES = [
   'modules/analytics.js', 'modules/safe-click.js', 'modules/run-state.js', 'modules/jd-extractor.js', 'modules/resume-scorer.js',
   'modules/local-folder-source.js', 'modules/cover-letter.js', 'modules/custom-formats.js',
   'modules/theme.js', 'modules/cv-picker.js', 'modules/vita-panel.js', 'modules/field-taxonomy.js', 'modules/answer-bank.js',
-  'modules/field-prefs.js', 'modules/ats-patterns.js', 'modules/field-scanner.js', 'modules/site-rules-db.js', 'modules/work-auth.js',
+  'modules/field-prefs.js', 'modules/facts.js', 'modules/ats-patterns.js', 'modules/field-scanner.js', 'modules/site-rules-db.js', 'modules/work-auth.js',
   'modules/ats-simplify.js', 'modules/site-overrides.js',
   'modules/simplify-profile.js', 'modules/simplify-engine.js',
   'modules/site-capture.js', 'modules/loop-filler.js', 'content-simple.js',

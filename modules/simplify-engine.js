@@ -205,6 +205,9 @@
   function matchOption(options, wanted) {
     const norm = s => String(s).toLowerCase().replace(/['’]/g, '').trim();
     const ws = F(wanted).map(String);
+    const texts = options.map(x => x.text), values = options.map(x => x.value);
+    const home = ws.map(w => vitaCountry(w, { codes: true })).find(Boolean);
+    if (home && vitaIsCountryList(texts, values)) return options[vitaCountryOption(texts, values, home.country, home.nation)] || null;
     for (const w of ws) { const o = options.find(x => x.text.trim() === w || x.value === w); if (o) return o; }
     for (const w of ws) { const o = options.find(x => norm(x.text) === norm(w)); if (o) return o; }
     for (const w of ws) {
@@ -212,7 +215,7 @@
       const o = options.find(x => { const t = norm(x.text); return t.startsWith(n) && (t.length === n.length || !/[a-z0-9]/.test(t.charAt(n.length))); });
       if (o) return o;
     }
-    for (const w of ws) { const n = norm(w); if (!n) continue; const o = options.find(x => norm(x.text).includes(n)); if (o) return o; }
+    for (const w of ws) { const n = norm(w); if (!n) continue; const o = options.find(x => new RegExp(`(^|[^a-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(norm(x.text))); if (o) return o; }
     return null;
   }
 

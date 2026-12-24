@@ -100,8 +100,8 @@
   ];
 
   const EEO_CATEGORIES = [
-    { key: 'eeoGender', match: /gender|sex\s*\(/i },
-    { key: 'eeoRace', match: /race|ethnic/i },
+    { key: 'eeoGender', match: /\bgender\b|\bsex\s*\(/i },
+    { key: 'eeoRace', match: /\brac(e|ial)\b|\bethnic/i },
     { key: 'eeoVeteran', match: /veteran/i },
     { key: 'eeoDisability', match: /disabilit|equality\s*act/i },
   ];

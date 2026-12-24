@@ -7,11 +7,24 @@
   let runId = 0;
   let state = 'idle'; // idle | filling | watching | done | stopped
   const listeners = [];
+  const USER_SUBMIT_MS = 10000; // sites often validate for a while first
+  let userSubmitAt = -Infinity;
   const edited = new WeakSet();
+
+  // page-bridge.js reads this mark: form.submit() raises no event to stop here.
+  let holdTimer = null;
+  function markHold() {
+    clearTimeout(holdTimer);
+    const left = userSubmitAt + USER_SUBMIT_MS - Date.now();
+    const hold = (state === 'filling' || state === 'watching') && left <= 0;
+    document.documentElement.toggleAttribute('data-vita-hold-submit', hold);
+    if (left > 0) holdTimer = setTimeout(markHold, left + 10);
+  }
 
   function change(next) {
     if (next === state) return;
     state = next;
+    markHold();
     listeners.forEach(fn => { try { fn(state); } catch (e) { console.warn('[Vita] run listener', e); } });
   }
 
@@ -48,14 +61,12 @@
 
   // Setting a value can make the page submit itself (onchange="form.submit...").
   // While Vita is at work, only a submit the user has just asked for goes through.
-  const USER_SUBMIT_MS = 10000; // sites often validate for a while first
-  let userSubmitAt = -Infinity;
   let permitted = false;
   const noteUserSubmit = e => {
     if (!e.isTrusted || (e.type === 'keydown' && e.key !== 'Enter')) return;
     const el = e.composedPath()[0];
     const ctl = el && el.closest && el.closest('button, a, input, [role="button"]');
-    if (e.type === 'keydown' || (ctl && window.vitaIsNavigationControl && vitaIsNavigationControl(ctl))) userSubmitAt = Date.now();
+    if (e.type === 'keydown' || (ctl && window.vitaIsNavigationControl && vitaIsNavigationControl(ctl))) { userSubmitAt = Date.now(); markHold(); }
   };
   window.addEventListener('click', noteUserSubmit, true);
   window.addEventListener('keydown', noteUserSubmit, true);
@@ -92,7 +103,7 @@
     /** Resolves when the current run is over, so slow waits can be abandoned. */
     ended: () => new Promise(resolve => enders.add(resolve)),
     /** For an Add button that a site rule names although it submits. */
-    permitSubmit(fn) { permitted = true; try { fn(); } finally { permitted = false; } },
+    permitSubmit(fn) { permitted = true; document.documentElement.removeAttribute('data-vita-hold-submit'); try { fn(); } finally { permitted = false; markHold(); } },
     isActive: id => id === runId && (state === 'filling' || state === 'watching'),
     onChange(fn) { listeners.push(fn); },
     isUserEdited: isEdited,

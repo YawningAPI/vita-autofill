@@ -124,6 +124,7 @@
       });
       obs.observe(section, { childList: true, subtree: true });
       setTimeout(() => done(false), timeoutMs);
+      if (rowInputs(section).length > beforeCount) done(true);
     });
   }
 
@@ -172,6 +173,8 @@
     return [section];
   }
 
+  const pendingAdd = new WeakMap();
+
   async function fillLoopSection(section, entries, fieldMap, kind) {
     let filled = 0;
     let added = 0;
@@ -184,10 +187,19 @@
         const addBtn = findAddButton(section, kind);
         if (!addBtn) break; // no way to add more rows — stop gracefully
         const before = rowInputs(section).length;
-        if (!vitaSafeClick(addBtn, 'add-row')) break;
-        await wait(600);
-        await waitForNewRow(section, before);
-        if (vitaRun.runId !== run) break; // stopped or restarted while the row was loading
+        // An Add clicked just before a Stop may still be loading its row.
+        const pending = pendingAdd.get(section);
+        const left = pending && before <= pending.before ? pending.at + 10000 - Date.now() : 0;
+        let appeared = left > 0 && await waitForNewRow(section, before, left);
+        if (vitaRun.runId !== run) break;
+        if (!appeared) {
+          if (!vitaSafeClick(addBtn, 'add-row')) break;
+          pendingAdd.set(section, { before, at: Date.now() });
+          appeared = await waitForNewRow(section, before);
+        }
+        if (appeared) pendingAdd.delete(section);
+        await wait(200); // let the rest of the row render
+        if (!appeared || vitaRun.runId !== run) break; // stopped or restarted while the row was loading
         rows = rowsIn(section);
         row = rows[rows.length - 1];
         added++;

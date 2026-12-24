@@ -73,29 +73,6 @@
     return out;
   }
 
-  const UK_CITY_COUNTY = {
-    'manchester': 'Greater Manchester', 'salford': 'Greater Manchester', 'bolton': 'Greater Manchester',
-    'stockport': 'Greater Manchester', 'oldham': 'Greater Manchester', 'rochdale': 'Greater Manchester',
-    'wigan': 'Greater Manchester', 'bury': 'Greater Manchester', 'trafford': 'Greater Manchester',
-    'london': 'Greater London', 'birmingham': 'West Midlands', 'coventry': 'West Midlands',
-    'wolverhampton': 'West Midlands', 'leeds': 'West Yorkshire', 'bradford': 'West Yorkshire',
-    'sheffield': 'South Yorkshire', 'liverpool': 'Merseyside', 'bristol': 'Bristol',
-    'newcastle': 'Tyne and Wear', 'sunderland': 'Tyne and Wear', 'nottingham': 'Nottinghamshire',
-    'leicester': 'Leicestershire', 'hull': 'East Riding of Yorkshire', 'cardiff': 'South Glamorgan',
-    'edinburgh': 'City of Edinburgh', 'glasgow': 'Glasgow City', 'belfast': 'County Antrim',
-    'reading': 'Berkshire', 'southampton': 'Hampshire', 'portsmouth': 'Hampshire',
-    'oxford': 'Oxfordshire', 'cambridge': 'Cambridgeshire', 'derby': 'Derbyshire',
-    'stoke': 'Staffordshire', 'plymouth': 'Devon', 'norwich': 'Norfolk', 'swansea': 'West Glamorgan',
-    'aberdeen': 'Aberdeenshire', 'dundee': 'Dundee City', 'milton keynes': 'Buckinghamshire',
-    'northampton': 'Northamptonshire', 'luton': 'Bedfordshire', 'swindon': 'Wiltshire',
-    'york': 'North Yorkshire', 'peterborough': 'Cambridgeshire', 'brighton': 'East Sussex',
-    'bournemouth': 'Dorset', 'middlesbrough': 'North Yorkshire', 'blackpool': 'Lancashire'
-  };
-
-  function resolveUKCounty(cityName) {
-    if (!cityName) return '';
-    return UK_CITY_COUNTY[String(cityName).toLowerCase().trim()] || '';
-  }
 
   function formatBulletDescription(raw) {
     if (!raw) return '';
@@ -161,7 +138,8 @@
       Object.fromEntries(Object.entries(maps.countryNamesToAbbreviations || {}).map(([k, v]) => [k.toLowerCase(), v])));
     const stateToCode = invert(maps.stateAbbreviationsToNames);
     const country = String(p.country || '').trim();
-    const countryCode = country.length <= 3 ? country.toUpperCase() : (countryToCode[country.toLowerCase()] || '');
+    const known = vitaCountry(country, { codes: true });
+    const countryCode = known ? known.country.iso : (countryToCode[country.toLowerCase()] || '');
     const state = String(p.state || '').trim();
     const stateCode = state.length <= 3 ? state.toUpperCase() : (stateToCode[state.toLowerCase()] || state);
     const stateName = (maps.stateAbbreviationsToNames || {})[stateCode] || state;
@@ -188,7 +166,7 @@
     }
 
     const city = p.city || '';
-    const county = p.county || resolveUKCounty(city) || '';
+    const county = (vitaCountyFor(p) || {}).name || '';
     const stateVal = stateCode || county || undefined;
     const stateFullVal = stateName || county || undefined;
     const websites = [
@@ -263,9 +241,9 @@
       current_company_name: p.currentCompany || undefined,
       resume: docs && docs.resume ? { filename: docs.resume.name } : undefined,
       coverLetter: docs && docs.coverLetter ? { filename: docs.coverLetter.name } : undefined,
-      work_auth: p.legallyAuthorized === '' ? undefined : (yes(p.legallyAuthorized) ? 'true' : ''),
-      sponsorship: p.visaSponsorship === '' ? undefined : (yes(p.visaSponsorship) ? 'true' : ''),
-      over18: 'true',
+      work_auth: !p.legallyAuthorized ? undefined : (yes(p.legallyAuthorized) ? 'true' : ''),
+      sponsorship: !p.visaSponsorship ? undefined : (yes(p.visaSponsorship) ? 'true' : ''),
+      over18: p.over18 ? (yes(p.over18) ? 'true' : '') : undefined,
       source: p.referralSource || undefined,
       // EEO: Vita always declines. Codes from Simplify's value maps.
       gender: eeo ? '4' : undefined,
@@ -316,5 +294,5 @@
     return !hit || vitaIsFieldEnabled(hit[1]);
   }
 
-  window.VitaSimplifyProfile = { buildSimplifyProfile, simplifyFieldEnabled, parseDate, degreeCode, formatBulletDescription, UK_CITY_COUNTY, resolveUKCounty };
+  window.VitaSimplifyProfile = { buildSimplifyProfile, simplifyFieldEnabled, parseDate, degreeCode, formatBulletDescription };
 })();

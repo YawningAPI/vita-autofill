@@ -243,33 +243,9 @@ const KNOWN_ATS_SUBSTRINGS = [
   'jobvite.com',
 ];
 
-const UK_CITY_COUNTY = {
-  'manchester': 'Greater Manchester', 'salford': 'Greater Manchester', 'bolton': 'Greater Manchester',
-  'stockport': 'Greater Manchester', 'oldham': 'Greater Manchester', 'rochdale': 'Greater Manchester',
-  'wigan': 'Greater Manchester', 'bury': 'Greater Manchester', 'trafford': 'Greater Manchester',
-  'london': 'Greater London', 'birmingham': 'West Midlands', 'coventry': 'West Midlands',
-  'wolverhampton': 'West Midlands', 'leeds': 'West Yorkshire', 'bradford': 'West Yorkshire',
-  'sheffield': 'South Yorkshire', 'liverpool': 'Merseyside', 'bristol': 'Bristol',
-  'newcastle': 'Tyne and Wear', 'sunderland': 'Tyne and Wear', 'nottingham': 'Nottinghamshire',
-  'leicester': 'Leicestershire', 'hull': 'East Riding of Yorkshire', 'cardiff': 'South Glamorgan',
-  'edinburgh': 'City of Edinburgh', 'glasgow': 'Glasgow City', 'belfast': 'County Antrim',
-  'reading': 'Berkshire', 'southampton': 'Hampshire', 'portsmouth': 'Hampshire',
-  'oxford': 'Oxfordshire', 'cambridge': 'Cambridgeshire', 'derby': 'Derbyshire',
-  'stoke': 'Staffordshire', 'plymouth': 'Devon', 'norwich': 'Norfolk', 'swansea': 'West Glamorgan',
-  'aberdeen': 'Aberdeenshire', 'dundee': 'Dundee City', 'milton keynes': 'Buckinghamshire',
-  'northampton': 'Northamptonshire', 'luton': 'Bedfordshire', 'swindon': 'Wiltshire',
-  'york': 'North Yorkshire', 'peterborough': 'Cambridgeshire', 'brighton': 'East Sussex',
-  'bournemouth': 'Dorset', 'middlesbrough': 'North Yorkshire', 'blackpool': 'Lancashire'
-};
-
-function resolveUKCounty(cityName) {
-  if (!cityName) return '';
-  return UK_CITY_COUNTY[String(cityName).toLowerCase().trim()] || '';
-}
-
 function resolveCounty(profile) {
   const p = profile || {};
-  return p.county || resolveUKCounty(p.city) || '';
+  return p.county || (vitaCountyFor(p) || {}).name || '';
 }
 
 function vitaFlashFilled(el) {
@@ -323,53 +299,43 @@ function vitaFlashFilled(el) {
 // (no trunk 0) and the code control is set to the profile's code; a form with
 // no code control gets the full international number ("+44 7700900123").
 
-// ISO country → international dialling code.
-const VITA_DIAL_CODES = {
-  GB: '44', US: '1', CA: '1', IN: '91', AU: '61', IE: '353', DE: '49', FR: '33',
-  ES: '34', IT: '39', NL: '31', BE: '32', CH: '41', AT: '43', SE: '46', NO: '47',
-  DK: '45', FI: '358', PL: '48', PT: '351', NZ: '64', SG: '65', HK: '852', AE: '971',
-  ZA: '27', BR: '55', MX: '52', JP: '81', CN: '86', KR: '82', PK: '92', BD: '880',
-  LK: '94', NG: '234', KE: '254', PH: '63', MY: '60', ID: '62', IL: '972', SA: '966',
-  CZ: '420', RO: '40', GR: '30', HU: '36', TR: '90', EG: '20', AR: '54', CL: '56', CO: '57',
-};
-// Country names / aliases → ISO (profile.country may hold either).
-const VITA_COUNTRY_NAME_TO_ISO = {
-  'UNITED KINGDOM': 'GB', UK: 'GB', 'GREAT BRITAIN': 'GB', BRITAIN: 'GB', ENGLAND: 'GB', SCOTLAND: 'GB', WALES: 'GB',
-  'NORTHERN IRELAND': 'GB', 'UNITED STATES': 'US', 'UNITED STATES OF AMERICA': 'US', USA: 'US', AMERICA: 'US',
-  CANADA: 'CA', INDIA: 'IN', AUSTRALIA: 'AU', IRELAND: 'IE', GERMANY: 'DE', FRANCE: 'FR', SPAIN: 'ES',
-  ITALY: 'IT', NETHERLANDS: 'NL', 'THE NETHERLANDS': 'NL', BELGIUM: 'BE', SWITZERLAND: 'CH', AUSTRIA: 'AT',
-  SWEDEN: 'SE', NORWAY: 'NO', DENMARK: 'DK', FINLAND: 'FI', POLAND: 'PL', PORTUGAL: 'PT', 'NEW ZEALAND': 'NZ',
-  SINGAPORE: 'SG', 'HONG KONG': 'HK', 'UNITED ARAB EMIRATES': 'AE', UAE: 'AE', 'SOUTH AFRICA': 'ZA',
-  BRAZIL: 'BR', MEXICO: 'MX', JAPAN: 'JP', CHINA: 'CN', 'SOUTH KOREA': 'KR', KOREA: 'KR', PAKISTAN: 'PK',
-  BANGLADESH: 'BD', 'SRI LANKA': 'LK', NIGERIA: 'NG', KENYA: 'KE', PHILIPPINES: 'PH', MALAYSIA: 'MY',
-  INDONESIA: 'ID', ISRAEL: 'IL', 'SAUDI ARABIA': 'SA', 'CZECH REPUBLIC': 'CZ', CZECHIA: 'CZ', ROMANIA: 'RO',
-  GREECE: 'GR', HUNGARY: 'HU', TURKEY: 'TR', 'TÜRKIYE': 'TR', EGYPT: 'EG', ARGENTINA: 'AR', CHILE: 'CL', COLOMBIA: 'CO',
-};
+// ISO country → international dialling code (facts.js).
+const VITA_DIAL_CODES = Object.fromEntries(VITA_COUNTRIES.map(c => [c.iso, c.dial]));
 // Countries whose national format starts with a trunk 0 (07700… in the UK).
 const VITA_TRUNK0_CODES = new Set(['44', '353', '49', '33', '31', '32', '41', '43', '46', '358', '64', '61', '91',
   '27', '234', '254', '92', '880', '94', '63', '60', '62', '972', '966', '81', '82', '86', '90', '20', '30', '36', '420', '40']);
 
 function vitaCountryIso(country) {
-  const c = String(country || '').trim().toUpperCase();
-  if (!c) return '';
-  if (VITA_DIAL_CODES[c]) return c;
-  if (c === 'UK') return 'GB';
-  return VITA_COUNTRY_NAME_TO_ISO[c] || '';
+  const c = vitaCountry(country, { codes: true });
+  return c ? c.country.iso : '';
 }
 
-// Dial code for a profile: phoneCountryCode first, else from the country.
+const DIAL_BY_LENGTH = [...new Set(Object.values(VITA_DIAL_CODES))].sort((a, b) => b.length - a.length);
+
+/** The country code written in the number itself ("+44…", "0044…"), or ''. */
+function vitaOwnDialCode(phone) {
+  const raw = String(phone || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  const after = raw.startsWith('+') ? digits : (digits.startsWith('00') ? digits.slice(2) : '');
+  if (!after) return '';
+  // US, Canada and the Caribbean all share +1; the rest of the number carries the area.
+  return after[0] === '1' ? '1' : (DIAL_BY_LENGTH.find(d => after.startsWith(d)) || '');
+}
+
+// The number's own code first, then the saved code, then the country's.
 function vitaDialCodeFor(profile) {
   const p = profile || {};
-  const cc = String(p.phoneCountryCode || '').replace(/\D/g, '');
-  if (cc) return cc;
-  return VITA_DIAL_CODES[vitaCountryIso(p.country)] || '';
+  return vitaOwnDialCode(p.phone) || String(p.phoneCountryCode || '').replace(/\D/g, '') || VITA_DIAL_CODES[vitaCountryIso(p.country)] || '';
 }
 
 function vitaPhoneParts(profile) {
   const p = profile || {};
   const digits = String(p.phone || '').replace(/\D/g, '');
   const cc = vitaDialCodeFor(p);
-  const iso = vitaCountryIso(p.country);
+  // The country only names the flag when it uses this code.
+  const home = vitaCountryIso(p.country);
+  const iso = !cc || VITA_DIAL_CODES[home] === cc ? home
+    : cc === '44' ? 'GB' : cc === '1' ? 'US' : ((VITA_COUNTRIES.find(c => c.dial === cc) || {}).iso || '');
   let national = digits;
   // "+44 7700…" / "0044 7700…" / "447700…" stored in the profile: drop the
   // code. Without a "+" only strip when the number is too long to be national
@@ -474,7 +440,7 @@ function _ccOptionScore(text, value, parts) {
   const iso = parts.iso;
   const upperT = t.toUpperCase();
   const nameHit = iso && (v.toUpperCase() === iso || new RegExp(`\\b${iso}\\b`).test(upperT) ||
-    Object.keys(VITA_COUNTRY_NAME_TO_ISO).some(n => VITA_COUNTRY_NAME_TO_ISO[n] === iso && n.length > 3 && upperT.includes(n)));
+    vitaCountryIso(t) === iso);
   if (hasCode && nameHit) return 3;
   if (hasCode) return 2;
   if (nameHit && !PLUS_CODE_RE.test(t)) return 1; // ISO-valued selects (react-phone-number-input)
@@ -539,8 +505,13 @@ async function vitaSetPhoneCountryControl(ctrl, parts) {
     }
     // Combobox / custom listbox: pick by option text.
     if (typeof selectCustomDropdownOption === 'function') {
-      const countryName = Object.keys(VITA_COUNTRY_NAME_TO_ISO).find(n => VITA_COUNTRY_NAME_TO_ISO[n] === parts.iso && n.length > 3) || '';
-      return !!(await selectCustomDropdownOption(ctrl, { value: `+${parts.cc}`, label: `${countryName} +${parts.cc}`.trim() }));
+      const countryName = (VITA_COUNTRIES.find(c => c.iso === parts.iso) || {}).name || '';
+      return !!(await selectCustomDropdownOption(ctrl, { value: `+${parts.cc}`, type: countryName,
+        pick: texts => {
+          const scores = texts.map(t => _ccOptionScore(t, '', parts));
+          const best = Math.max(0, ...scores);
+          return best ? scores.indexOf(best) : -1;
+        } }));
     }
   } catch (e) {}
   return false;
@@ -573,8 +544,16 @@ function pickPhoneFormat(el, profile) {
 
   const attrText = [el.name, el.id, el.placeholder, el.getAttribute ? el.getAttribute('aria-label') : ''].filter(Boolean).join(' ').toLowerCase();
 
+  const label = String(getGenericLabelText(el) || '').toLowerCase();
+
   // Extension field — leave blank
-  if (/\bext(?:ension)?\b|^x$|\bx\b/i.test(attrText)) return '';
+  if (/\bext(?:ension)?\b|^x$|\bx\b/i.test(attrText) || /\bext(ension)?\b/.test(label)) return '';
+
+  // "Phone" next to a separate "International phone": national and full form.
+  const asksInternational = t => /\binternational\b|\bintl\b/i.test(t);
+  if (asksInternational(`${label} ${attrText}`)) return _phoneFits(el, parts.full) ? parts.full : parts.e164;
+  const other = deepQueryAll('input').some(i => i !== el && isRendered(i) && vitaIsPhoneField(i, getGenericLabelText(i)) && asksInternational(`${getGenericLabelText(i)} ${i.name} ${i.id}`));
+  if (other) return parts.nationalTrunk0;
 
   // Split fields, by name first: area code / 3-digit prefix / 4-digit line.
   if (/area\s*code|acode|\barea\b/i.test(attrText)) return parts.area;
@@ -656,39 +635,6 @@ function vitaIsPhoneField(el, labelText) {
   return /\b(phone|mobile|cell|telephone|tel)\b|téléphone|telefono|telefon|móvil|cellulare|portable/i.test(t);
 }
 
-// ─── Generic label → profile key mappings ───────────────────────────────────
-// Tried first on unknown sites before calling AI. Order matters: more specific first.
-
-const GENERIC_LABEL_MAPPINGS = [
-  // Name variants
-  { patterns: [/first\s*name/i, /given\s*name/i, /forename/i, /fname/i],            profileKey: 'firstName' },
-  { patterns: [/last\s*name/i,  /family\s*name/i, /surname/i,  /lname/i],           profileKey: 'lastName' },
-  { patterns: [/full\s*name/i,  /your\s*name/i,   /^name$/i],                        profileKey: 'firstName', transform: 'fullName' },
-
-  // Contact
-  { patterns: [/e[\s-]?mail/i], profileKey: 'email' },
-  { patterns: [/phone/i, /mobile/i, /cell/i, /tel(?:ephone)?/i], profileKey: 'phone', transform: 'smartPhone' },
-
-  // Location
-  { patterns: [/address\s*(?:line\s*2|2)|apt|suite|unit|flat/i], profileKey: 'addressLine2' },
-  { patterns: [/^((street|home|mailing|postal|residential)\s+)?address(?:\s*(?:line\s*1|1))?$/i, /^street(?:\s*address)?$/i], profileKey: 'addressLine1' },
-  { patterns: [/county/i], profileKey: 'county', transform: 'county' },
-  { patterns: [/city|town|locality/i], profileKey: 'city' },
-  { patterns: [/country|nation/i], profileKey: 'country' },
-  { patterns: [/state|province|region/i], profileKey: 'state', transform: 'stateOrCounty' },
-  { patterns: [/zip/i, /postal/i, /post\s*code/i], profileKey: 'zipCode' },
-
-  // Professional
-  { patterns: [/current\s*(job\s*)?title/i, /^job\s*title/i, /^current\s*(position|role)$/i, /^(your\s+)?title$/i], profileKey: 'currentTitle' },
-  { patterns: [/years.*experience/i, /experience.*years/i, /how\s+many\s+years/i],  profileKey: 'yearsOfExperience' },
-  { patterns: [/salary/i, /compensation/i, /desired\s*pay/i, /expected.*pay/i],     profileKey: 'expectedSalary' },
-
-  // URLs / social
-  { patterns: [/linkedin/i],                                                           profileKey: 'linkedIn' },
-  { patterns: [/github/i],                                                             profileKey: 'github' },
-  { patterns: [/website/i, /portfolio/i, /personal\s*url/i, /^url$/i],               profileKey: 'website' },
-];
-
 /**
  * Extract the best label text for a visible input/textarea/select.
  * Works in any page context (no access to modal). Used by generic fill and AI fallback.
@@ -752,32 +698,6 @@ function readGenericLabelText(el) {
   if (el.placeholder) return el.placeholder.trim();
   // name / id as last resort
   return el.name || el.id || '';
-}
-
-/**
- * Fill all visible unfilled text inputs/textareas using generic label → profile key mapping.
- * Returns number of fields filled.
- * @param {object} profile - from buildProfileForAI()
- */
-// Resolve the generic label -> profile mapping for a piece of text (field
-// label, placeholder, or raw input name / id). Returns the mapping or null.
-// Broad patterns (role / title / position / address / city…) only count on a
-// short label: "Describe a role where…" is a custom question, not a job title.
-const GENERIC_BROAD_KEYS = new Set(['currentTitle', 'addressLine1', 'addressLine2', 'city', 'country', 'state', 'county', 'firstName', 'expectedSalary', 'website']);
-function genericMappingFor(text, section) {
-  const t = String(text || '').trim();
-  if (!t) return null;
-  if (typeof vitaIsThirdPartyContext === 'function' && vitaIsThirdPartyContext(t, section || '')) return null;
-  if (typeof vitaIsOpenQuestion === 'function' ? vitaIsOpenQuestion(t) : /^(why|describe|tell us|explain|please describe)/i.test(t)) return null;
-  const words = t.split(/\s+/).length;
-  for (const mapping of GENERIC_LABEL_MAPPINGS) {
-    if (GENERIC_BROAD_KEYS.has(mapping.profileKey) && words > 5) continue;
-    if (mapping.patterns.some(p => p.test(t))) {
-      if (mapping.transform === 'fullName' && typeof vitaIsFieldEnabled === 'function' && !vitaIsFieldEnabled('fullName')) return null;
-      return mapping;
-    }
-  }
-  return null;
 }
 
 // Format work experience description: ensure `* ` bullet per line,
@@ -956,18 +876,25 @@ function isYesNoQuestion(label, texts) {
   return false;
 }
 
-function _matchOptionElement(optEls, { value, label, profile, isEEO }) {
+function _matchOptionElement(optEls, { value, label, profile, isEEO, pick }) {
   const items = optEls
     .map(el => ({ el, text: _dropdownOptText(el) }))
     .filter(x => x.text && !/^(select|choose|--|please select|none selected)/i.test(x.text));
   if (!items.length) return null;
   const texts = items.map(x => x.text);
+  if (pick) return items[pick(texts)] || null;
 
   if (isEEO && typeof window.VITA_TAXONOMY !== 'undefined' && window.VITA_TAXONOMY.matchDeclineOption) {
     const idx = window.VITA_TAXONOMY.matchDeclineOption(texts);
     if (idx >= 0) return items[idx];
   }
   if (label && profile) {
+    // Places and standard questions: the option that means the same, or none.
+    const choose = vitaOptionChooser(vitaClassifyField({ label, section: '', type: 'combobox', options: texts }), profile);
+    if (choose) {
+      const hit = items[choose(texts)];
+      if (hit || !value) return hit || null;
+    }
     const isYesNo = isYesNoQuestion(label, texts);
     if (isYesNo) {
       let yn = null;
@@ -975,11 +902,11 @@ function _matchOptionElement(optEls, { value, label, profile, isEEO }) {
       if (qType) yn = resolveYesNoAnswer(qType, profile);
       if (!yn) {
         if (/require.*sponsor|need.*sponsor|support.*visa|sponsorship/i.test(label)) {
-          yn = String(profile.visaSponsorship || 'no').toLowerCase();
+          yn = String(profile.visaSponsorship || '').toLowerCase();
         } else if (/valid.*(visa|permit|authori)|right\s+to\s+work|authori[sz]|eligible|share\s+code/i.test(label)) {
-          yn = String(profile.legallyAuthorized || 'yes').toLowerCase();
+          yn = String(profile.legallyAuthorized || '').toLowerCase();
         } else if (/student/i.test(label)) {
-          yn = profile.visaType === 'student' ? 'yes' : 'no';
+          yn = !profile.visaType ? '' : profile.visaType === 'student' ? 'yes' : 'no';
         }
       }
       if (yn) {
@@ -998,47 +925,8 @@ function _matchOptionElement(optEls, { value, label, profile, isEEO }) {
         if (hit) return hit;
       }
     }
-
-    if (/county|state|province|region/i.test(label)) {
-      const county = resolveCounty(profile).toLowerCase();
-      const state = String(profile.state || '').toLowerCase();
-      const city = String(profile.city || '').toLowerCase();
-      let hit = null;
-      if (county) {
-        hit = items.find(x => x.text.toLowerCase() === county || x.text.toLowerCase().includes(county));
-      }
-      if (!hit && state) {
-        hit = items.find(x => x.text.toLowerCase() === state || x.text.toLowerCase().startsWith(state));
-      }
-      if (!hit && city) {
-        hit = items.find(x => x.text.toLowerCase() === city || x.text.toLowerCase().includes(city));
-      }
-      if (hit) return hit;
-    }
   }
-  if (value) {
-    const norm = s => String(s).toLowerCase().replace(/['’]/g, '').trim();
-    const w = norm(value);
-    if (w) {
-      let hit = items.find(x => norm(x.text) === w)
-        || items.find(x => norm(x.text).startsWith(w))
-        || items.find(x => norm(x.text).includes(w));
-      if (!hit && w.length <= 80) {
-        hit = items.find(x => w.includes(norm(x.text)) && norm(x.text).length >= 2);
-      }
-      if (!hit && w.length > 20) {
-        const words = w.split(/[^a-z0-9]+/).filter(t => t.length >= 3);
-        let best = null, bestScore = 0;
-        for (const it of items) {
-          const ot = norm(it.text);
-          const score = words.filter(t => ot.includes(t)).length;
-          if (score > bestScore) { bestScore = score; best = it; }
-        }
-        if (bestScore >= 1) hit = best;
-      }
-      if (hit) return hit;
-    }
-  }
+  if (value) return items[vitaPickOption(texts, value)] || null;
   return null;
 }
 
@@ -1072,6 +960,20 @@ async function selectCustomDropdownOption(el, opts) {
     el.dataset.vitaFilled = '1';
     vitaFlashFilled(el);
     return true;
+  }
+  // Search box: options may appear only once something is typed.
+  const typed = String((opts && (opts.type || opts.value)) || '').trim();
+  if (typed && typed.length <= 60 && !(opts && opts.searched) && el.tagName === 'INPUT' && !el.readOnly) {
+    const put = v => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    };
+    put(typed);
+    for (let i = 0; i < 15 && vitaRun.mayWrite(el); i++) {
+      await new Promise(r => setTimeout(r, 100));
+      if (_matchOptionElement(collectDropdownOptionElements(el), opts)) return selectCustomDropdownOption(el, { ...opts, searched: true });
+    }
+    if (vitaRun.mayWrite(el)) put('');
   }
   try {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
@@ -1112,62 +1014,22 @@ async function fillCustomDropdownsAsync(container, profile) {
   return filled;
 }
 
-// Text fields the generic label mapping would fill: [{ el, value }].
+// Text fields the page's labels say belong to the profile: [{ el, value }].
 function genericFillPlan(profile) {
   const plan = [];
-  const inputs = deepQueryAll(
-    'input:not([type="hidden"]):not([type="file"]):not([type="submit"])' +
-    ':not([type="button"]):not([type="checkbox"]):not([type="radio"]), textarea'
-  );
-  for (const input of inputs) {
-    if (!isRendered(input)) continue;       // hidden
-    if (input.dataset.vitaFilled || input.dataset.vitaSkipped === '1') continue;
-    if ((parseInt(input.dataset.vitaTries || '0', 10) || 0) >= 3) { input.dataset.vitaSkipped = '1'; continue; }
-    if (input.value?.trim()) continue;       // already has a value
-    const dropdown = isDropdownField(input);
-    const labelText = getGenericLabelText(input);
-    if (!labelText) continue;
-    let section = '';
-    try { section = (typeof vitaSectionFor === 'function' ? vitaSectionFor(input) : '') || ''; } catch (e) {}
-    if (typeof vitaIsThirdPartyContext === 'function' && vitaIsThirdPartyContext(labelText, section)) continue;
-    let planned = false;
-    let mapping = genericMappingFor(labelText, section);
-    if (!mapping) {
-      const attrText = [input.name, input.id].filter(Boolean).join(' ');
-      mapping = attrText ? genericMappingFor(attrText, section) : null;
-    }
-    if (mapping && !dropdown) {
-      const value = resolveProfileValue(mapping, profile, '', input);
-      if (value) { plan.push({ el: input, value: String(value) }); planned = true; }
-    }
-    if (!planned && !dropdown) {
-      const edu = Array.isArray(profile.education) ? profile.education : [];
-      const attrText2 = [input.name, input.id].filter(Boolean).join(' ');
-      const eduText = `${labelText} ${attrText2}`;
-      const eduField = {
-        label: eduText, section, help: '', occurrence: 1,
-      };
-      const entry = typeof vitaEducationEntryFor === 'function' ? vitaEducationEntryFor(eduField, edu) : (edu[0] || null);
-      let eduValue = '';
-      if (/school|university|college|institut|academy/i.test(eduText) && entry && entry.school) eduValue = entry.school;
-      else if (/degree|diploma|qualification|post.?graduate|master|m\.?sc|b\.eng|gpa|mba/i.test(eduText) && entry && entry.degree) eduValue = entry.degree;
-      else if (/field of study|fieldofstudy|specialization|major|field/i.test(eduText) && entry && (entry.field || entry.major)) eduValue = entry.field || entry.major;
-      else if (/year|graduat|grad/i.test(eduText) && entry && (entry.gradYear || entry.year)) eduValue = entry.gradYear || entry.year;
-      if (eduValue) { plan.push({ el: input, value: String(eduValue) }); planned = true; }
-    }
-    // Work-auth free-text (visa / work permit details) — ONLY for real text inputs/textareas, NEVER dropdowns/comboboxes.
-    if (!planned && !dropdown && profile.rightToWorkText && isRightToWorkTextQuestion(labelText)) {
-      plan.push({ el: input, value: profile.rightToWorkText });
-    }
+  for (const f of vitaScanFields()) {
+    const el = f.el;
+    if (f.filled || el.dataset.vitaFilled || el.dataset.vitaSkipped === '1') continue;
+    if (!/^(text|textarea|email|tel|url|number)$/.test(f.type)) continue;
+    const cls = vitaClassifyField(f);
+    if (cls.kind !== 'profile' && cls.kind !== 'place' && cls.kind !== 'rtw') continue;
+    const value = vitaAnswerFor(cls, f, profile, []);
+    if (value) plan.push({ el, value: String(value) });
   }
   return plan;
 }
 
-/**
- * Fill all visible unfilled text inputs/textareas using generic label → profile key mapping.
- * Returns number of fields filled.
- * @param {object} profile - from buildProfileForAI()
- */
+/** Fill the text fields above, then yes/no radios and selects. */
 function fillWithGenericFormat(profile) {
   const plan = genericFillPlan(profile);
   plan.forEach(({ el, value }) => fillElement(el, value));
@@ -1231,6 +1093,9 @@ function isConfirmationPage() {
  */
 function detectQuestionType(text) {
   const q = text.toLowerCase().trim();
+
+  // "Authorized to work without sponsorship?" needs both facts.
+  if (/authori[sz]|eligible|right\s+to\s+work|permitted/.test(q) && /without\s+(\w+\s+){0,4}sponsor/.test(q)) return 'authorizedNoSponsor';
 
   // Work authorization — check first, it's more specific than generic visa mentions.
   // Includes UK spelling (authorised/authorisation, right to live, share code)
@@ -1334,16 +1199,26 @@ function hasCaptchaChallenge() {
  */
 function resolveYesNoAnswer(questionType, profile) {
   if (typeof vitaIsQuestionTypeEnabled === 'function' && !vitaIsQuestionTypeEnabled(questionType)) return null;
-  const pick = (val, fallback) => String(val !== undefined && val !== null && val !== '' ? val : fallback).toLowerCase();
+  // A fact the user hasn't given has no answer: never a default.
+  const p = profile || {};
+  const yn = v => {
+    const t = v === true ? 'yes' : v === false ? 'no' : String(v == null ? '' : v).trim().toLowerCase();
+    return t === 'yes' || t === 'no' ? t : null;
+  };
   switch (questionType) {
-    case 'visaSponsorship':   return pick(profile.visaSponsorship, 'no');
-    case 'sponsorshipFuture': return pick(profile.sponsorshipFuture, profile.visaSponsorship || 'no');
-    case 'legallyAuthorized': return pick(profile.legallyAuthorized, 'yes');
-    case 'willingToRelocate': return pick(profile.willingToRelocate, 'no');
-    case 'securityClearance': return pick(profile.securityClearance, 'no');
-    case 'driversLicense':    return pick(profile.driversLicense, 'yes');
-    case 'publicOfficeRole':  return pick(profile.publicOfficeRole, 'no');
-    case 'remoteOnly':        return pick(profile.remoteOnly, null);
+    case 'authorizedNoSponsor': {
+      const auth = yn(p.legallyAuthorized), now = yn(p.visaSponsorship), later = yn(p.sponsorshipFuture);
+      if (auth === 'no' || now === 'yes') return 'no';
+      return auth === 'yes' && now === 'no' && later !== 'yes' ? 'yes' : null;
+    }
+    case 'sponsorshipFuture': return yn(p.sponsorshipFuture) || (yn(p.visaSponsorship) === 'yes' ? 'yes' : null);
+    case 'visaSponsorship':
+    case 'legallyAuthorized':
+    case 'willingToRelocate':
+    case 'securityClearance':
+    case 'driversLicense':
+    case 'publicOfficeRole':
+    case 'remoteOnly':        return yn(p[questionType]);
     default:                  return null;
   }
 }
@@ -1437,6 +1312,7 @@ function isRendered(el) {
 
 function resolveXPathBoolean(mapping, profile) {
   const raw = profile ? profile[mapping.profileKey] : '';
+  if (raw === undefined || raw === null || raw === '') return null; // not answered
   let b = raw === true || raw === 1 || raw === '1' ||
     String(raw || '').toLowerCase() === 'yes' || String(raw || '').toLowerCase() === 'true';
   if (mapping.invert) b = !b;
@@ -1446,51 +1322,19 @@ function resolveXPathBoolean(mapping, profile) {
 function pickValuesDisplay(mapping, profile) {
   if (!mapping.values || mapping.values.ref) return '';
   const b = resolveXPathBoolean(mapping, profile);
+  if (b === null) return '';
   return String((b ? mapping.values.true : mapping.values.false) || '');
 }
 
 function fillSelectByPrefix(sel, display) {
   if (!vitaRun.mayWrite(sel)) return false;
-  const want = String(display || '').trim().toLowerCase();
-  if (!want) return false;
   const opts = [...sel.options];
-  const m = opts.find(o => o.text.trim().toLowerCase().startsWith(want)) ||
-            opts.find(o => o.text.trim().toLowerCase().includes(want)) ||
-            opts.find(o => String(o.value || '').trim().toLowerCase() === want);
+  const m = opts[vitaPickOption(opts.map(o => o.text), display, opts.map(o => o.value))];
   if (!m) return false;
   sel.value = m.value;
   sel.dispatchEvent(new Event('change', { bubbles: true }));
   sel.dataset.vitaFilled = '1';
   return true;
-}
-
-// Minimal country alias table for country selects (full names vs codes).
-const VITA_COUNTRY_ALIASES = {
-  us: ['united states', 'usa', 'us'], uk: ['united kingdom', 'uk', 'great britain', 'britain', 'england'],
-  ca: ['canada', 'ca'], eu: ['european union'], in: ['india'], au: ['australia'],
-  de: ['germany'], fr: ['france'], nl: ['netherlands'], ie: ['ireland'], es: ['spain'], it: ['italy'],
-};
-
-function fillCountrySelect(sel, value) {
-  if (!vitaRun.mayWrite(sel)) return false;
-  const want = String(value || '').trim().toLowerCase();
-  if (!want) return false;
-  const cands = new Set([want]);
-  for (const list of Object.values(VITA_COUNTRY_ALIASES)) {
-    if (list.includes(want)) list.forEach(a => cands.add(a));
-  }
-  const opts = [...sel.options];
-  for (const c of cands) {
-    const m = opts.find(o => o.text.trim().toLowerCase() === c) ||
-              opts.find(o => o.text.trim().toLowerCase().startsWith(c));
-    if (m) {
-      sel.value = m.value;
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      sel.dataset.vitaFilled = '1';
-      return true;
-    }
-  }
-  return fillSelectByPrefix(sel, value);
 }
 
 function fillEEOElement(el) {
@@ -1531,7 +1375,6 @@ function fillXPathElement(el, value, mapping, profile) {
   if (mapping.profileKey === '__eeo__') return fillEEOElement(el);
   if (el.tagName === 'SELECT') {
     if (el.value && el.selectedIndex > 0) return false;
-    if (mapping.profileKey === 'country') return fillCountrySelect(el, value);
     return fillSelectByPrefix(el, value);
   }
   if (el.type === 'radio' || el.type === 'checkbox') {
@@ -1634,7 +1477,7 @@ function fillATSForm(atsConfig, profile, coverLetter) {
   // 3. Handle explicit yes/no dropdowns in ATS config (e.g. Workday data-automation-id)
   for (const ynMap of (atsConfig.yesNoPatterns || [])) {
     const raw = profile[ynMap.profileKey];
-    if (raw === undefined || raw === null) continue;
+    if (raw === undefined || raw === null || raw === '') continue;
     let answer = raw === true || raw === 'yes' || raw === '1' || raw === 1;
     if (ynMap.invert) answer = !answer;
     try {
@@ -2048,8 +1891,6 @@ function fillElement(el, value) {
     findPhoneCountryControl,
     vitaSetPhoneCountryControl,
     VITA_DIAL_CODES,
-    UK_CITY_COUNTY,
-    resolveUKCounty,
     resolveCounty,
     isYesNoOptionSet,
     isYesNoQuestion,
@@ -2086,6 +1927,5 @@ function fillElement(el, value) {
     fillCustomDropdownsAsync,
     KNOWN_ATS_SUBSTRINGS,
     ATS_REGISTRY,
-    GENERIC_LABEL_MAPPINGS,
   });
 })();

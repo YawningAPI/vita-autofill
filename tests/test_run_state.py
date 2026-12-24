@@ -19,7 +19,7 @@ def t(b):
     wait_idle(p)
     p.wait_for_timeout(500)
     got = values(p)
-    assert got['fn'] == 'Asha', got
+    assert got['fn'] == 'Asha' and [got.get('c1'), got.get('c2')] == ['Acme', 'Globex'], got
     assert 'c2' in got and 'c3' not in got, got
 
 

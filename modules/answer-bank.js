@@ -96,34 +96,18 @@
     }
   }
 
-  // Seed on first run; migrate legacy flat keys into bank answers.
+  // Seed on first run. The old flat profile keys are not imported: they mostly
+  // hold region presets, not answers the user gave.
   // Blank entries seed needs_review — nothing ever pre-selected.
   async function ensureSeeded() {
     let bank = await getAnswerBank();
     if (bank && bank.length > 0) return bank;
-    const legacySync = await chrome.storage.sync.get([
-      "visaSponsorship", "legallyAuthorized", "willingToRelocate", "driversLicense"
-    ]);
-    const legacyLocal = await chrome.storage.local.get([
-      "visaSponsorship", "legallyAuthorized", "willingToRelocate", "driversLicense"
-    ]);
-    const legacy = { ...legacyLocal, ...legacySync };
-
     const seed = CURATED_QUESTIONS.map(q => ({
       ...q,
       origin: "curated",
       status: (q.answer && String(q.answer).trim()) ? "answered" : "needs_review",
       updatedAt: Date.now()
     }));
-    const legacyMap = {
-      sponsorship_now: legacy.visaSponsorship,
-      legally_authorized: legacy.legallyAuthorized,
-      willing_relocate: legacy.willingToRelocate,
-      drivers_license: legacy.driversLicense,
-    };
-    for (const item of seed) {
-      if (legacyMap[item.id]) { item.answer = legacyMap[item.id]; item.status = "answered"; }
-    }
     await saveAnswerBank(seed);
     try { await chrome.storage.sync.set({ answerBankVersion: BANK_VERSION }); } catch (e) {}
     try { await chrome.storage.local.set({ answerBankVersion: BANK_VERSION }); } catch (e) {}

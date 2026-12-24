@@ -10,6 +10,17 @@
   if (window.__vitaPageBridge) return;
   window.__vitaPageBridge = true;
 
+  // While Vita fills, a page whose own code calls form.submit() on a change
+  // must not send the application (see run-state.js for when this is lifted).
+  const submit = HTMLFormElement.prototype.submit;
+  HTMLFormElement.prototype.submit = function () {
+    if (document.documentElement.hasAttribute('data-vita-hold-submit')) {
+      console.warn('[Vita] stopped the page from submitting itself during a fill');
+      return undefined;
+    }
+    return submit.apply(this, arguments);
+  };
+
   function findTagged(id) {
     const sel = `[data-vita-bridge="${id}"]`;
     const walk = root => {

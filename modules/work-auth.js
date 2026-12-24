@@ -22,6 +22,7 @@
 
   // Status code -> { label, authorized, sponsorship, explain? }
   // sponsorship: 'yes' (needs it now) | 'no' | 'future' (ok now, needs it later)
+  //   | 'now-no' (ok now; the permit ends, so later is for the user to say)
   const STATUS = {
     us_citizen: { label: 'US Citizen', authorized: 'yes', sponsorship: 'no' },
     green_card: { label: 'US Green Card holder', authorized: 'yes', sponsorship: 'no' },
@@ -33,7 +34,7 @@
     ilr:  { label: 'Indefinite Leave to Remain (settled status)', authorized: 'yes', sponsorship: 'no' },
     skilled:  { label: 'Skilled Worker visa', authorized: 'yes', sponsorship: 'yes', explain: true },
     student:  { label: 'Student visa', authorized: 'yes', sponsorship: 'future', explain: true },
-    graduate: { label: 'Graduate visa route', authorized: 'yes', sponsorship: 'no', explain: true },
+    graduate: { label: 'Graduate visa route', authorized: 'yes', sponsorship: 'now-no', explain: true },
     eu_citizen: { label: 'EU citizen', authorized: 'yes', sponsorship: 'no' },
     blue_card:  { label: 'EU Blue Card', authorized: 'yes', sponsorship: 'yes', explain: true },
     national:   { label: 'National work permit', authorized: 'yes', sponsorship: 'yes', explain: true },
@@ -41,7 +42,7 @@
     pr:   { label: 'Permanent resident', authorized: 'yes', sponsorship: 'no' },
     pgwp: { label: 'Post-Graduation Work Permit', authorized: 'yes', sponsorship: 'future', explain: true },
     employer: { label: 'Employer-specific work permit', authorized: 'yes', sponsorship: 'yes', explain: true },
-    open: { label: 'Open work permit', authorized: 'yes', sponsorship: 'no', explain: true },
+    open: { label: 'Open work permit', authorized: 'yes', sponsorship: 'now-no', explain: true },
     in_citizen: { label: 'Indian citizen', authorized: 'yes', sponsorship: 'no' },
     oci:  { label: 'OCI status', authorized: 'yes', sponsorship: 'no' },
     employment: { label: 'Employment visa', authorized: 'yes', sponsorship: 'yes', explain: true },
@@ -106,7 +107,7 @@
     let sponsorshipNow = '';
     if (sNow === 'yes' || sNow === 'no') sponsorshipNow = sNow;
     else if (st.sponsorship === 'yes') sponsorshipNow = 'yes';
-    else if (st.sponsorship === 'no' || st.sponsorship === 'future') sponsorshipNow = 'no';
+    else if (/^(no|future|now-no)$/.test(st.sponsorship)) sponsorshipNow = 'no';
     let sponsorshipFuture = '';
     if (sFut === 'yes' || sFut === 'no') sponsorshipFuture = sFut;
     else if (st.sponsorship === 'future' || st.sponsorship === 'yes') sponsorshipFuture = 'yes';
@@ -144,6 +145,7 @@
       return `I am not currently authorized to work in ${place}.`;
     }
     const phrase = VISA_PHRASES[visaType];
+    if (!phrase && String(legallyAuthorized || '').toLowerCase() !== 'yes') return ''; // nothing known
     const spons = visaSponsorship === 'yes' ? 'yes'
       : (sponsorshipFuture === 'yes' && visaSponsorship !== 'no' ? 'future' : visaSponsorship);
     const wantsFuture = String(sponsorshipFuture || '').toLowerCase() === 'yes' && spons !== 'yes';
@@ -155,7 +157,7 @@
     }
     if (phrase) return clause ? `${phrase}, ${clause} to work in ${place}.` : `${phrase} to work in ${place}.`;
     if (clause) return `I currently hold the right to work in ${place} ${clause}.`;
-    return `I currently hold the right to work in ${place} and will confirm details on request.`;
+    return `I currently hold the right to work in ${place}.`;
   }
 
   // ── Visa/status dropdown matcher ──────────────────────────────────────────

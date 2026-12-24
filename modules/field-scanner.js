@@ -215,8 +215,19 @@
     return '';
   }
 
-  function isRequired(el, label) {
-    return !!(el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$/.test(label || ''));
+  // clean() drops the asterisk from labels, so look at the page's own text.
+  const STAR = /^\s*\*|\*\s*:?\s*$|\(\s*required\s*\)/i;
+  function isRequired(el, group) {
+    if (el.required || el.getAttribute('aria-required') === 'true') return true;
+    const box = el.closest('fieldset, [role="radiogroup"], [role="group"], li, .field, .form-group, [class*="question"]');
+    const names = group ? [] : [...(el.labels || [])].map(l => l.textContent);
+    if (!group) names.push(el.getAttribute('aria-label'), el.getAttribute('placeholder'));
+    if (box && (group || box.querySelectorAll('input:not([type="hidden"]), select, textarea').length === 1)) {
+      if (box.getAttribute('aria-required') === 'true') return true;
+      const head = box.querySelector('legend, .application-label, [class*="label"], label');
+      if (head && !(group && head.querySelector('input'))) names.push(head.textContent);
+    }
+    return names.some(t => t && STAR.test(t));
   }
 
   function groupKey(input) {
@@ -301,7 +312,7 @@
         else if (ftype === 'combobox' && typeof collectDropdownOptions === 'function') {
           try { const opts2 = collectDropdownOptions(el); if (opts2 && opts2.length) f.options = opts2.slice(0, 120); } catch (e) {}
         }
-        f.required = isRequired(el, label);
+        f.required = isRequired(el);
         fields.push(f);
       }
       for (const byForm of groups.values()) {
@@ -312,7 +323,7 @@
           const f = {
             el: first, els: g.els, type: ftype, label, help, labelSource: source,
             options: ftype === 'checkbox' ? undefined : g.els.map(optionLabelFor),
-            required: g.els.some(x => x.required) || /\*\s*$/.test(label || ''), section: '',
+            required: g.els.some(x => x.required) || isRequired(first, g.els.length > 1), section: '',
           };
           // A single checkbox's own label IS the statement ("I agree to…").
           if (ftype === 'checkbox') f.statement = optionLabelFor(first);
@@ -398,8 +409,8 @@
     { key: 'addressLine1', re: /^((street|home|mailing|postal|residential)\s+)?address(\s*(line)?\s*1)?$|^street(\s+address)?$/i, neg: /e-?mail|web|ip\b|url/i },
     { key: 'city', re: /^((current\s+)?(city|town)(\s*(\/|or|,)\s*(town|state|country|region))?|locality|city\s+of\s+residence|current\s+location|location)$/i, neg: /preferred|desired|work\s+location|job\s+location|willing/i },
     { key: 'county', re: /^county$/i, transform: 'county' },
-    { key: 'state', re: /^(state|province|region|state\s*\/\s*province|state\s+or\s+province|county\s*\/\s*state)$/i, transform: 'stateOrCounty' },
-    { key: 'zipCode', re: /^(zip|zip\s*code|postal\s*code|post\s*code|postcode|zip\s*\/\s*postal\s*code|postal\s*\/\s*zip\s*code)$/i },
+    { key: 'state', re: /^((state|province|region|county|territory)(\s*(\/|,|or|and)\s*(state|province|region|county|territory))*)$/i, transform: 'stateOrCounty' },
+    { key: 'zipCode', re: /^(zip|zip\s*code|postal\s*code|post\s*code|postcode|zip\s*\/\s*postal\s*code|(postal|post\s*code|postcode)\s*\/\s*zip(\s*code)?|zip\s*\/\s*(postal|post\s*code|postcode)|zip\s*or\s*postal\s*code|eircode|pin\s*code)$/i },
     { key: 'country', re: /^(country(\s+of\s+residence)?|current\s+country|country\s*\/\s*region|nation)$/i, neg: /code|phone|citizenship|birth/i },
     { key: 'currentTitle', re: /^(current\s+(job\s+)?title|(current\s+)?job\s+title|current\s+(position|role)|title|your\s+title|most\s+recent\s+(job\s+)?title)$/i, neg: /applied|applying|desired|interested|prefix|salutation/i },
     { key: 'currentCompany', re: /^(current\s+(company|employer|organi[sz]ation)|(most\s+recent\s+)?employer|company(\s+name)?)$/i, neg: /referr|previous|former/i },
@@ -439,8 +450,9 @@
         if (row.alt && row.alt.test(t) && !(row.neg && row.neg.test(t))) return row;
       }
     }
-    // User aliases (Fields page) and built-in synonyms — short labels only.
-    if (words <= 5 && typeof vitaFieldForLabel === 'function') {
+    // The user's own aliases (Fields page). Built-in synonyms are single words
+    // ("role", "title") that turn up in unrelated labels.
+    if (words <= 5 && typeof vitaFieldForLabel === 'function' && vitaCanonicalLabel(t) !== t) {
       const id = vitaFieldForLabel(t);
       const map = { address: 'addressLine1' };
       const k = map[id] || id;
@@ -456,9 +468,40 @@
    *  { kind: 'yesno', qtype }             a yes/no eligibility question
    *  { kind: 'eeo' }                      voluntary disclosure (decline pass)
    *  { kind: 'rtw' }                      free-text right-to-work details
+   *  { kind: 'place', key }               nationality or birth country
+   *  { kind: 'phoneCode' }                the dial code, not a country
+   *  { kind: 'standard', id }             a question from the Questions page
    *  { kind: 'custom' }                   an open question (AI / user)
    *  { kind: 'unknown' }
    */
+  const PHONE_CODE_RE = /^(phone\s+|mobile\s+)?(country|dial(l?ing)?|calling|isd|area\s*\/\s*country)\s*(phone\s*)?(code|prefix)(\s*\(.*\))?$|^phone\s+country(\s+code)?$/i;
+
+  /** nationality | nationality2 | birth | '' — never taken from residence. */
+  function personalPlace(label) {
+    const t = clean(label).replace(/[:?]+$/, '');
+    if (t.split(/\s+/).length > 12) return '';
+    if (/\b(country|place|city|town|nation|state|region|county)\b.*\bbirth\b|\bbirth\s*(place|country)\b|\bborn\b/i.test(t)) return 'birth';
+    if (/\bstatus\b|\btype\b/i.test(t)) return '';
+    if (/\bnationalit(y|ies)\b|\bcitizenships?\b|\bcountry\b.*\b(passport|citizen)|\bpassport\b.*\bcountry\b/i.test(t)) {
+      return /\b(second|dual|other|additional|another|previous|former)\b/i.test(t) ? 'nationality2' : 'nationality';
+    }
+    return '';
+  }
+
+  // When the label isn't understood (another language, say), the field's own
+  // name may still be exact. Contact details only.
+  const NAMED_KEYS = new Set(['firstName', 'lastName', 'email', 'phone', 'city', 'zipCode', 'addressLine1', 'addressLine2', 'linkedIn', 'github']);
+  function keyFromName(field) {
+    const el = field.el;
+    if (!el || clean(field.label).split(/\s+/).length > 4) return null;
+    for (const raw of [el.getAttribute('autocomplete'), el.name, el.id]) {
+      const t = String(raw || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^A-Za-z0-9]+/g, ' ').replace(/\b(job|application|applicant|candidate|user|form|input|field)\b/gi, ' ').trim();
+      const row = t && PROFILE_TABLE.find(r => NAMED_KEYS.has(r.key) && r.re.test(t) && !(r.neg && r.neg.test(t)));
+      if (row) return row;
+    }
+    return null;
+  }
+
   function classifyField(field) {
     const label = field.label || '';
     const section = field.section || '';
@@ -470,6 +513,11 @@
     const third = isThirdPartyContext(label, section);
     if (third) return { kind: 'unknown' };
     const choice = ['radio', 'select', 'combobox', 'checkbox'].includes(field.type);
+    const bare = clean(label).replace(/[:?]+$/, '');
+    if (PHONE_CODE_RE.test(bare)) return { kind: 'phoneCode' };
+    const place = personalPlace(label);
+    const listed = field.options || [];
+    if (place && !(listed.length && !vitaIsCountryList(listed) && listed.some(o => /settled|citizen|visa|resident|permit/i.test(o)))) return { kind: 'place', key: place };
     const qtype = typeof detectQuestionType === 'function' ? detectQuestionType(label) : null;
     if (qtype && (choice || field.type === 'text')) {
       if (choice) return { kind: 'yesno', qtype };
@@ -477,6 +525,8 @@
     if ((field.type === 'text' || field.type === 'textarea') && typeof isRightToWorkTextQuestion === 'function' && isRightToWorkTextQuestion(label)) {
       return { kind: 'rtw' };
     }
+    const standard = field.type === 'checkbox-group' ? '' : vitaStandardQuestion(field.statement || label);
+    if (standard) return { kind: 'standard', id: standard };
     if (isOpenQuestion(label)) return { kind: 'custom' };
     if (field.type === 'checkbox' || field.type === 'checkbox-group') return { kind: 'unknown' };
     const row = profileKeyFor(label, section);
@@ -490,6 +540,8 @@
     if (field.type === 'tel' || (typeof vitaIsPhoneField === 'function' && vitaIsPhoneField(field.el, label))) return { kind: 'profile', key: 'phone' };
     if (field.type === 'email') return { kind: 'profile', key: 'email' };
     if (qtype) return { kind: 'yesno', qtype };
+    const named = keyFromName(field);
+    if (named) return { kind: 'profile', key: named.key, transform: named.transform };
     return { kind: 'unknown' };
   }
 
@@ -501,6 +553,12 @@
       .filter(w => w.length >= 3 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, '')));
   }
 
+  // Words that don't change what is being asked. Any other word found on one
+  // side only ("Java" / "Python", "now" / "future") makes it another question.
+  const FILLER = tokens('current currently role position job company employer work working professional relevant please select choose enter many much ' +
+    'total any country apply applying application applicant legally team here there tell provide give state specify describe need would like best level using');
+  const sameQuestion = (a, b) => [...a].every(w => b.has(w) || FILLER.has(w)) && [...b].every(w => a.has(w) || FILLER.has(w));
+
   /** Best saved answer for a question label, or null. Dice ≥ 0.6 on content words. */
   function matchBankAnswer(label, bank) {
     const a = tokens(label);
@@ -509,7 +567,7 @@
     for (const q of bank || []) {
       if (!q || !q.answer || !String(q.answer).trim() || q.eeo || q.category === 'eeo') continue;
       const b = tokens(q.question);
-      if (!b.size) continue;
+      if (!b.size || !sameQuestion(a, b)) continue;
       let shared = 0;
       a.forEach(w => { if (b.has(w)) shared++; });
       if (shared < Math.min(2, a.size)) continue;
@@ -525,33 +583,77 @@
   // ── Option matching ────────────────────────────────────────────────────────
   function normOpt(s) { return String(s || '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9+%\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
-  /** Index of the option that best matches value, or -1. */
-  function pickOption(optionTexts, value) {
+  /** Index of the option that says the same as value, or -1. Whole words only. */
+  function pickOption(optionTexts, value, optionValues) {
     const w = normOpt(value);
     if (!w) return -1;
-    const opts = optionTexts.map(normOpt);
+    const home = vitaCountry(value, { people: true, codes: true });
+    if (home && vitaIsCountryList(optionTexts, optionValues)) return vitaCountryOption(optionTexts, optionValues, home.country, home.nation);
     if (/^(yes|no)$/.test(w) && typeof matchYesNoOption === 'function') {
       const i = optionTexts.findIndex(t => matchYesNoOption(t, w));
       if (i >= 0) return i;
     }
+    const opts = optionTexts.map(normOpt);
+    const within = (long, short) => ` ${long} `.includes(` ${short} `);
     let i = opts.findIndex(t => t === w);
-    if (i < 0) i = opts.findIndex(t => t && t.startsWith(w));
-    if (i < 0) i = opts.findIndex(t => t && w.length >= 3 && t.includes(w));
-    if (i < 0) i = opts.findIndex(t => t && t.length >= 2 && w.includes(t));
+    if (i < 0 && optionValues) i = optionValues.findIndex(v => normOpt(v) === w);
+    if (i < 0) i = opts.findIndex(t => `${t} `.startsWith(`${w} `));
+    if (i < 0 && w.length >= 3) i = opts.findIndex(t => within(t, w));
+    if (i < 0) i = opts.findIndex(t => t.length >= 3 && !/^(yes|no|other|none)$/.test(t) && within(w, t));
     if (i < 0) {
       const wt = tokens(w);
       let best = -1, bestScore = 0;
       opts.forEach((t, k) => {
         const ot = tokens(t);
-        if (!ot.size || !wt.size) return;
-        let shared = 0;
-        ot.forEach(x => { if (wt.has(x)) shared++; });
-        const score = shared / Math.max(ot.size, 1);
+        const shared = [...ot].filter(x => wt.has(x)).length;
+        const score = ot.size ? shared / Math.max(ot.size, wt.size) : 0;
         if (score > bestScore) { bestScore = score; best = k; }
       });
-      if (bestScore >= 0.5) i = best;
+      if (bestScore >= 0.6) i = best;
     }
     return i;
+  }
+
+  const PLACE_KINDS = { country: 'country', county: 'county', state: 'state', nationality: 'nationality', nationality2: 'nationality', birth: 'birth' };
+  const placeProfile = (key, p) => (key === 'nationality2' ? { ...p, nationality: p.nationality2 } : p);
+  const savedAnswer = (id, bank) => String(((bank || []).find(q => q && q.id === id) || {}).answer || '').trim();
+
+  /** (texts, values) → option index, for answers with an exact meaning; else null. */
+  function optionChooser(cls, profile, bank) {
+    const p = profile || {};
+    if ((cls.kind === 'place' || cls.kind === 'profile') && PLACE_KINDS[cls.key]) {
+      return (texts, values) => vitaPlaceOption(PLACE_KINDS[cls.key], texts, values, placeProfile(cls.key, p));
+    }
+    if (cls.kind === 'standard') {
+      const answer = savedAnswer(cls.id, bank || p.answerBank);
+      return texts => (answer ? vitaStandardOption(cls.id, answer, texts) : -1);
+    }
+    return null;
+  }
+
+  /** The user's answer for a classified field as text, or ''. */
+  function answerFor(cls, field, profile, bank) {
+    const p = profile || {};
+    if (cls.kind === 'profile') return profileValue(cls, field, p);
+    if (cls.kind === 'place') return vitaPlaceText(PLACE_KINDS[cls.key], placeProfile(cls.key, p), field.label);
+    if (cls.kind === 'phoneCode') { const cc = vitaPhoneParts(p).cc; return cc ? `+${cc}` : ''; }
+    if (cls.kind === 'yesno') {
+      const a = resolveYesNoAnswer(cls.qtype, p) || '';
+      return a && /^(text|textarea)$/.test(field.type) ? a[0].toUpperCase() + a.slice(1) : a;
+    }
+    if (cls.kind === 'rtw') return p.rightToWorkText || '';
+    if (cls.kind === 'standard') {
+      const a = savedAnswer(cls.id, bank);
+      return /^(text|textarea|number|date|month|week)$/.test(field.type) ? vitaStandardText(cls.id, a, field.el, field.label) : a;
+    }
+    return '';
+  }
+
+  /** A fact only the user can give, and they haven't: never sent to the AI. */
+  function isUnansweredFact(field, profile, bank) {
+    const cls = classifyField(field);
+    if (!['place', 'yesno', 'standard', 'rtw'].includes(cls.kind)) return false;
+    return !answerFor(cls, field, profile, bank) && !matchBankAnswer(field.label, bank);
   }
 
   // ── Fill + verify ──────────────────────────────────────────────────────────
@@ -647,13 +749,13 @@
     const el = field.el;
     if (value === undefined || value === null || String(value).trim() === '') return false;
     const v = String(value).trim();
+    const choose = ctx && ctx.cls ? optionChooser(ctx.cls, ctx.profile, ctx.bank) : null;
     try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     switch (field.type) {
       case 'select': {
         const opts = [...el.options];
         const texts = opts.map(o => o.text);
-        let i = pickOption(texts, v);
-        if (i < 0) i = opts.findIndex(o => normOpt(o.value) === normOpt(v));
+        let i = choose ? choose(texts, opts.map(o => o.value)) : pickOption(texts, v, opts.map(o => o.value));
         if (i < 0 && /prefer not|decline|wish not/i.test(v) && typeof VITA_TAXONOMY !== 'undefined') i = VITA_TAXONOMY.matchDeclineOption(texts);
         if (i < 0 || (i === 0 && /^(select|choose|--|please)/i.test(texts[0] || ''))) { bumpTries(el); return false; }
         setNativeValue(el, opts[i].value);
@@ -664,12 +766,13 @@
       }
       case 'combobox': {
         if (typeof selectCustomDropdownOption !== 'function') return false;
-        const ok = await selectCustomDropdownOption(el, { value: v, label: field.label, profile: ctx && ctx.profile });
+        const ok = await selectCustomDropdownOption(el, { value: v, label: field.label, profile: ctx && ctx.profile, pick: choose });
         if (!ok) { delete el.dataset.vitaFilled; bumpTries(el); return false; }
         return true;
       }
       case 'radio': {
-        const i = pickOption(field.options || field.els.map(optionLabelFor), v);
+        const texts = field.options || field.els.map(optionLabelFor);
+        const i = choose ? choose(texts) : pickOption(texts, v);
         if (i < 0) { bumpTries(el); return false; }
         clickChoice(field.els[i]);
         await new Promise(r => setTimeout(r, 30));
@@ -716,8 +819,14 @@
       case 'gradYear': { const e = eduEntry(); return e ? String(e.gradYear || e.year || '') : ''; }
       case 'phone': return typeof pickPhoneFormat === 'function' ? pickPhoneFormat(field.el, p) : p.phone;
       case 'emailConfirm': return p.email;
-      case 'county': return typeof resolveCounty === 'function' ? resolveCounty(p) : p.county;
-      case 'state': return p.state || (typeof resolveCounty === 'function' ? resolveCounty(p) : '') || '';
+      case 'country': case 'county': case 'state': return vitaPlaceText(cls.key, p, field.label);
+      // The second "Company" on a page belongs to the second job.
+      case 'currentCompany': case 'currentTitle': {
+        const row = Number((String(field.section || '').match(/#(\d+)\s*$/) || [])[1]) || field.occurrence || 1;
+        const job = row > 1 ? (p.workHistory || [])[row - 1] || {} : null;
+        if (job) return (cls.key === 'currentCompany' ? job.company : job.title) || '';
+        return p[cls.key] || '';
+      }
       case 'addressLine1': return p.addressLine1 || '';
       case 'city': {
         // "Location" text fields usually want "City, Country".
@@ -761,19 +870,21 @@
       if (typeof vitaIsLabelDisabled === 'function' && vitaIsLabelDisabled(f.label)) { record(f, { status: 'skipped', reason: 'field switched off' }); continue; }
       const cls = classifyField(f);
       f.cls = cls;
-      let value = '', source = '', key = cls.key || cls.qtype || cls.kind;
+      let value = '', source = '', key = cls.key || cls.qtype || cls.id || cls.kind;
       if (cls.kind === 'eeo') { record(f, { key: 'eeo', status: 'left', reason: 'voluntary disclosure — decline pass handles it' }); continue; }
       if (cls.kind === 'profile') {
         if (typeof vitaIsFieldEnabled === 'function' && !vitaIsFieldEnabled(cls.key === 'addressLine1' || cls.key === 'addressLine2' ? 'address' : cls.key === 'emailConfirm' ? 'email' : cls.key)) {
           record(f, { key, status: 'skipped', reason: 'field switched off' });
           continue;
         }
-        value = profileValue(cls, f, profile); source = 'profile';
-      } else if (cls.kind === 'yesno') {
-        value = typeof resolveYesNoAnswer === 'function' ? (resolveYesNoAnswer(cls.qtype, profile) || '') : '';
         source = 'profile';
-      } else if (cls.kind === 'rtw') {
-        value = profile.rightToWorkText || ''; source = 'profile';
+      }
+      value = answerFor(cls, f, profile, c.bank);
+      if (cls.kind !== 'profile') source = cls.kind === 'standard' ? 'bank' : 'profile';
+      if (cls.kind === 'phoneCode' && value) {
+        const set = await vitaSetPhoneCountryControl(el, vitaPhoneParts(profile));
+        if (set) { markFilled(el); filled++; record(f, { key, status: 'filled', source, value }); } else { bumpTries(el); f.reason = 'no option for this code'; pending.push(f); }
+        continue;
       }
       if (!value) {
         const hit = matchBankAnswer(f.label, c.bank);
@@ -785,7 +896,7 @@
         pending.push(f);
         continue;
       }
-      const ok = await fillField(f, value, { profile });
+      const ok = await fillField(f, value, { profile, bank: c.bank, cls: source === 'bank' && cls.kind !== 'standard' ? null : cls });
       if (ok) {
         filled++;
         record(f, { key, status: 'filled', source, value: String(value).slice(0, 80) });
@@ -830,6 +941,9 @@
     vitaProfileKeyFor: profileKeyFor,
     vitaMatchBankAnswer: matchBankAnswer,
     vitaPickOption: pickOption,
+    vitaOptionChooser: optionChooser,
+    vitaAnswerFor: answerFor,
+    vitaIsUnansweredFact: isUnansweredFact,
     vitaFillField: fillField,
     vitaFillTextAndVerify: fillTextAndVerify,
     vitaLabelPass: labelPass,
