@@ -47,3 +47,6 @@ project-docs/
 
 # Chrome Web Store release package (not for GitHub)
 chrome-store-release/
+
+# Test runner cache
+__pycache__/
