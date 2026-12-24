@@ -26,10 +26,10 @@ decides what a field asks for. Every option matcher asks `facts.js` first and ne
 5. AI must not answer nationality, birth country or unset legal questions.
 
 ## Tasks
-- [ ] **1. Hold `form.submit()`** — `run-state.js` sets `data-vita-hold-submit` on `<html>` while filling, lifted for a user submit; `page-bridge.js` checks it. Test: `test_form_submit.py`.
-- [ ] **2. Facts and phone** — `facts.js`: `vitaCountry(text)`, `vitaPlaceOption(kind, texts, values, profile)`, `vitaPlaceText(kind, profile)`, `vitaPlaceSuggestion(kind, profile)`, `vitaStandardQuestion(label)`, `vitaStandardOption(id, answer, texts)`, `vitaStandardText(id, answer, field)`. `vitaPhoneParts` reads the number's own code. Tests: `test_phone.py`, `test_places.py`.
-- [ ] **3. One classifier, strict matching** — kinds `place`, `phoneCode`, `standard`; `GENERIC_LABEL_MAPPINGS` removed. Tests: `test_places.py`, `test_answers.py`.
-- [ ] **4. No default legal answers** — `buildProfileForAI`, `resolveYesNoAnswer`, `work-auth.js`, value maps, presets. Test: `test_answers.py`.
-- [ ] **5. Questions page** — dropdowns with "Not set" and "Other", nationality and country lists, phone note. Test: `test_questions_page.py`.
-- [ ] **6. One job per row** — a row added for the second job gets the second job. Test: `test_job_rows.py`.
+- [x] **1. Hold `form.submit()`** — `run-state.js` sets `data-vita-hold-submit` on `<html>` while filling, lifted for a user submit; `page-bridge.js` checks it. Test: `test_form_submit.py`.
+- [x] **2. Facts and phone** — `facts.js`: `vitaCountry(text)`, `vitaPlaceOption(kind, texts, values, profile)`, `vitaPlaceText(kind, profile)`, `vitaPlaceSuggestion(kind, profile)`, `vitaStandardQuestion(label)`, `vitaStandardOption(id, answer, texts)`, `vitaStandardText(id, answer, field)`. `vitaPhoneParts` reads the number's own code. Tests: `test_phone.py`, `test_places.py`.
+- [x] **3. One classifier, strict matching** — kinds `place`, `phoneCode`, `standard`; `GENERIC_LABEL_MAPPINGS` removed. Tests: `test_places.py`, `test_answers.py`.
+- [x] **4. No default legal answers** — `buildProfileForAI`, `resolveYesNoAnswer`, `work-auth.js`, value maps, presets. Test: `test_answers.py`.
+- [x] **5. Questions page** — dropdowns with "Not set" and "Other", nationality and country lists, phone note. Test: `test_questions_page.py`.
+- [x] **6. One job per row** — a row added for the second job gets the second job. Test: `test_job_rows.py`.
 - [ ] **7. Real extension check, one independent review, one fix pass.**

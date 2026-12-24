@@ -108,8 +108,7 @@ document.querySelectorAll('.fp-nav-link').forEach(link => {
 // ---------------------------------------------------------------------------
 const PROFILE_FIELDS = ['workRegion', 'firstName', 'lastName', 'email', 'phone', 'phoneCountryCode',
   'addressLine1', 'addressLine2', 'city', 'county', 'country', 'state', 'zipCode', 'currentTitle', 'linkedIn', 'github',
-  'website', 'yearsOfExperience', 'expectedSalary', 'referralSource', 'visaType', 'visaTypeOther', 'visaSponsorship',
-  'legallyAuthorized', 'willingToRelocate', 'driversLicense'];
+  'website', 'yearsOfExperience', 'expectedSalary', 'referralSource', 'visaType', 'visaTypeOther', 'nationality', 'nationality2'];
 const SETTING_FIELDS = ['fillPace'];
 const SETTING_CHECKS = [];
 
@@ -206,31 +205,54 @@ function syncVisaOtherVisibility() {
     : 'Options follow your work region above.';
   updateWorkAuthSummary();
 }
-const REGION_PRESETS = {
-  us:    { country: 'USA',     visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'yes', driversLicense: 'yes' },
-  uk:    { country: 'UK',      visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'no',  driversLicense: 'yes' },
-  eu:    { country: '',        visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'yes', driversLicense: 'no' },
-  ca:    { country: 'Canada',  visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'no',  driversLicense: 'yes' },
-  in:    { country: 'India',   visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'no',  driversLicense: 'no' },
-  au:    { country: 'Australia', visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'no', driversLicense: 'yes' },
-  other: { country: '',        visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'no',  driversLicense: 'no' },
-};
+// ── Country, nationality and phone controls (facts.js) ──────────────────────
+function fillSelect(id, choices) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = '<option value="">Not set</option>' + choices.map(([v, t]) => `<option value="${escapeHtml(v)}">${escapeHtml(t)}</option>`).join('');
+}
 
-async function applyRegionPreset(region) {
-  const preset = REGION_PRESETS[region];
-  if (!preset) return;
-  const cfg = {};
-  if (preset.country) {
-    const el = document.getElementById('country');
-    if (el) { el.value = preset.country; cfg.country = preset.country; }
+function setupPlaceControls() {
+  const byName = [...VITA_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
+  const people = [...new Set(byName.map(c => c.people[0]))].sort((a, b) => a.localeCompare(b));
+  fillSelect('country', byName.map(c => [c.name, c.name]));
+  fillSelect('nationality', people.map(n => [n, n]));
+  fillSelect('nationality2', people.map(n => [n, n]));
+  const shared = { 1: 'United States / Canada', 7: 'Russia / Kazakhstan' };
+  const dials = new Map();
+  byName.forEach(c => { if (!dials.has(c.dial)) dials.set(c.dial, `${shared[c.dial] || c.name} (+${c.dial})`); });
+  fillSelect('phoneCountryCode', [...dials].map(([d, t]) => [`+${d}`, t]).sort((a, b) => a[1].localeCompare(b[1])));
+  const list = document.getElementById('county-list');
+  if (list) list.innerHTML = VITA_COUNTIES.map(c => `<option value="${escapeHtml(c)}">`).join('');
+}
+
+/** Show a saved value, even one older than today's lists ("UK", "Narnia"). */
+function setProfileControl(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let v = String(value ?? '');
+  if (v && el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v)) {
+    const known = vitaCountry(v, { people: true, codes: true });
+    const same = known && (id === 'country' ? known.country.name : /^nationality/.test(id) ? known.country.people[0] : '');
+    if (same && !known.nation) v = same;
+    else el.add(new Option(v, v));
   }
-  for (const k of ['visaSponsorship', 'legallyAuthorized', 'willingToRelocate', 'driversLicense']) {
-    const el = document.getElementById(k);
-    if (el) { el.value = preset[k]; cfg[k] = preset[k]; }
+  el.value = v;
+}
+
+function updateProfileHints() {
+  const val = id => document.getElementById(id)?.value || '';
+  const note = document.getElementById('phone-note');
+  if (note) {
+    const own = vitaOwnDialCode(val('phone')), saved = val('phoneCountryCode').replace(/\D/g, '');
+    note.hidden = !(own && saved && own !== saved);
+    note.textContent = note.hidden ? '' : `Your number starts with +${own}, so Vita uses +${own} and ignores the code chosen here.`;
   }
-  cfg.workRegion = region;
-  await chrome.storage.sync.set(cfg);
-  fpFlashSaved();
+  const hint = document.getElementById('nationality-hint');
+  if (hint) {
+    const word = { uk_citizen: 'British', us_citizen: 'American', ca_citizen: 'Canadian', in_citizen: 'Indian', au_citizen: 'Australian' }[val('visaType')];
+    hint.textContent = word && !val('nationality') ? `Your status suggests ${word}. Choose it here if that's right.` : 'Used for nationality and citizenship questions. Never guessed from where you live.';
+  }
 }
 
 let fpSaveTimer = null;
@@ -254,9 +276,7 @@ function fpFlashSaved(msg, isErr) {
 
 async function loadProfileSettings() {
   const defaults = {
-    phoneCountryCode: '+1', yearsOfExperience: '2',
-    visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'yes',
-    driversLicense: 'yes', fillPace: 'natural'
+    fillPace: 'natural'
   };
   const localStore = await chrome.storage.local.get([
     ...PROFILE_FIELDS, ...SETTING_FIELDS, ...SETTING_CHECKS, 'vitaPreprodProfileBackup'
@@ -266,11 +286,11 @@ async function loadProfileSettings() {
   ]);
   const backup = localStore.vitaPreprodProfileBackup || {};
   const cfg = { ...defaults, ...backup, ...localStore, ...syncStore };
+  setupPlaceControls();
 
   for (const id of [...PROFILE_FIELDS, ...SETTING_FIELDS]) {
     if (id === 'visaType') continue; // options are region-built below
-    const el = document.getElementById(id);
-    if (el) el.value = cfg[id] ?? defaults[id] ?? '';
+    setProfileControl(id, cfg[id] ?? defaults[id] ?? '');
   }
   populateVisaTypes(cfg.workRegion || '', cfg.visaType || '');
   for (const id of SETTING_CHECKS) {
@@ -278,6 +298,7 @@ async function loadProfileSettings() {
     if (el) el.checked = cfg[id] !== undefined ? !!cfg[id] : !!defaults[id];
   }
   updateWorkAuthSummary();
+  updateProfileHints();
 }
 
 async function saveProfileSettings() {
@@ -304,7 +325,7 @@ async function saveProfileSettings() {
 
 function setupProfileSettingsAutosave() {
   let t = null;
-  const queue = () => { clearTimeout(t); t = setTimeout(saveProfileSettings, 500); };
+  const queue = () => { updateProfileHints(); clearTimeout(t); t = setTimeout(saveProfileSettings, 500); };
   for (const id of [...PROFILE_FIELDS, ...SETTING_FIELDS]) {
     document.getElementById(id)?.addEventListener('input', queue);
     document.getElementById(id)?.addEventListener('change', queue);
@@ -314,7 +335,6 @@ function setupProfileSettingsAutosave() {
   }
   document.getElementById('workRegion')?.addEventListener('change', e => {
     if (!e.target.value) return;
-    applyRegionPreset(e.target.value);
     const cur = document.getElementById('visaType')?.value || '';
     const valid = visaOptionsFor(e.target.value).some(([v]) => v === cur);
     populateVisaTypes(e.target.value, valid ? cur : 'other');
@@ -1211,6 +1231,7 @@ function abProgress() {
   if (cnt) cnt.textContent = total;
 }
 
+const AB_OTHER = '__other__';
 function abCard(q) {
   const id = escapeHtml(q.id);
   const cat = AB_CAT_LABELS[q.category] || q.category || 'General';
@@ -1225,17 +1246,17 @@ function abCard(q) {
     regionChip = ` <button class="fp-count-badge" data-ab-region title="Answers follow your Profile work region — click to review">region: ${escapeHtml(rn)}</button>`;
   }
   let control = '';
-  if (q.type === 'yes_no') {
-    const v = String(q.answer || '').toLowerCase();
-    control = `<div style="display:flex;gap:6px;">
-      <button class="btn-small ${v === 'yes' ? 'btn-primary' : 'btn-secondary'}" data-ab="yes" data-id="${id}">Yes</button>
-      <button class="btn-small ${v === 'no' ? 'btn-primary' : 'btn-secondary'}" data-ab="no" data-id="${id}">No</button>
-      <button class="btn-small btn-secondary" data-ab="clear" data-id="${id}">Clear</button></div>`;
-  } else if (q.type === 'select' && Array.isArray(q.options) && q.options.length > 0) {
-    const opts = q.options.map(o =>
-      `<option value="${escapeHtml(o)}"${o === q.answer ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('');
-    control = `<select class="fp-input" data-ab-select="${id}" style="max-width:320px;">
-      <option value="">— choose —</option>${opts}</select>`;
+  const isList = q.type === 'select' && Array.isArray(q.options) && q.options.length > 0;
+  if (q.type === 'yes_no' || isList) {
+    // Every standard question is a dropdown; "Not set" means Vita leaves it blank.
+    const saved = String(q.answer || '');
+    const choices = isList ? q.options.map(o => [o, o]) : [['yes', 'Yes'], ['no', 'No']];
+    const current = isList ? saved : saved.toLowerCase();
+    if (current && !choices.some(([v]) => v === current)) choices.push([current, current]); // the user's own wording
+    const opts = choices.map(([v, t]) => `<option value="${escapeHtml(v)}"${v === current ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('');
+    const other = isList && !q.eeo && q.id !== 'visa_type' ? `<option value="${AB_OTHER}">Other…</option>` : '';
+    control = `<select class="fp-input" data-ab-select="${id}" aria-label="${escapeHtml(q.question)}" style="max-width:320px;">
+      <option value="">Not set</option>${opts}${other}</select>`;
   } else {
     control = `<input type="text" class="fp-input" data-ab-text="${id}" value="${escapeHtml(q.answer || '')}" placeholder="Your answer…" style="max-width:320px;">`;
   }
@@ -1390,20 +1411,6 @@ document.getElementById('ab-groups')?.addEventListener('click', async e => {
     if (sel) { sel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); sel.focus(); }
     return;
   }
-  const btn = e.target.closest('[data-ab]');
-  if (btn) {
-    const id = btn.dataset.id;
-    const val = btn.dataset.ab === 'clear' ? '' : btn.dataset.ab;
-    if (typeof upsertAnswer === 'function') {
-      answerBankCache = await upsertAnswer({ id, answer: val, status: val ? 'answered' : 'needs_review' });
-      if (val) window.__vitaJustSavedAnswer = true;
-      fpFlashSaved(val ? `Saved: ${val}` : 'Answer cleared');
-    }
-    if (typeof getLearnedQueue === 'function') learnedCache = await getLearnedQueue();
-    if (typeof getLowConfQueue === 'function') lowconfCache = await getLowConfQueue();
-    renderAnswerBank();
-    return;
-  }
   const save = e.target.closest('[data-learned-save]');
   const dismiss = e.target.closest('[data-learned-dismiss]');
   if (save || dismiss) {
@@ -1461,6 +1468,19 @@ document.getElementById('ab-groups')?.addEventListener('click', async e => {
     const sel = e.target.closest('[data-ab-select]');
     const txt = e.target.closest('[data-ab-text]');
     if (typeof upsertAnswer !== 'function') return;
+    if (sel && sel.value === AB_OTHER) {
+      // Swap in a text box; its own change event saves the answer.
+      const box = document.createElement('input');
+      box.type = 'text';
+      box.className = 'fp-input';
+      box.style.maxWidth = '320px';
+      box.placeholder = 'Your answer…';
+      box.setAttribute('aria-label', sel.getAttribute('aria-label') || 'Your answer');
+      box.setAttribute('data-ab-text', sel.getAttribute('data-ab-select'));
+      sel.replaceWith(box);
+      box.focus();
+      return;
+    }
     if (sel) {
       const id = sel.getAttribute('data-ab-select');
       answerBankCache = await upsertAnswer({ id, answer: sel.value, status: sel.value ? 'answered' : 'needs_review' });

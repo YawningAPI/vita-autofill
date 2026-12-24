@@ -296,24 +296,20 @@
           <div class="fp-form-group"><label class="fp-label">Email</label><input type="email" id="email" class="fp-input" placeholder="john.doe@example.com"></div>
           <div class="fp-form-group"><label class="fp-label">Phone Number</label><input type="tel" id="phone" class="fp-input" placeholder="5551234567"></div>
           <div class="fp-form-group"><label class="fp-label">Country Code</label>
-            <select id="phoneCountryCode" class="fp-input">
-              <option value="+1">United States (+1)</option><option value="+1">Canada (+1)</option>
-              <option value="+44">UK (+44)</option><option value="+33">France (+33)</option>
-              <option value="+49">Germany (+49)</option><option value="+39">Italy (+39)</option>
-              <option value="+34">Spain (+34)</option><option value="+31">Netherlands (+31)</option>
-              <option value="+91">India (+91)</option><option value="+81">Japan (+81)</option>
-              <option value="+86">China (+86)</option><option value="+55">Brazil (+55)</option>
-              <option value="+52">Mexico (+52)</option><option value="+61">Australia (+61)</option>
-            </select></div>
+            <select id="phoneCountryCode" class="fp-input"></select>
+            <small id="phone-note" role="status" hidden></small></div>
           <div class="fp-form-group"><label class="fp-label">Address Line 1</label><input type="text" id="addressLine1" class="fp-input" placeholder="123 Main St"></div>
           <div class="fp-form-group"><label class="fp-label">Address Line 2 (optional)</label><input type="text" id="addressLine2" class="fp-input" placeholder="Apt 4B"></div>
           <div class="fp-form-group"><label class="fp-label">City</label><input type="text" id="city" class="fp-input" placeholder="New York"></div>
-          <div class="fp-form-group"><label class="fp-label">County (e.g. Greater Manchester)</label><input type="text" id="county" class="fp-input" placeholder="Greater Manchester"></div>
-          <div class="fp-form-group"><label class="fp-label">Country</label><input type="text" id="country" class="fp-input" placeholder="USA"></div>
+          <div class="fp-form-group"><label class="fp-label" for="county">County</label><input type="text" id="county" class="fp-input" list="county-list" placeholder="Choose or type"><datalist id="county-list"></datalist></div>
+          <div class="fp-form-group"><label class="fp-label" for="country">Country you live in</label><select id="country" class="fp-input"></select></div>
+          <div class="fp-form-group"><label class="fp-label" for="nationality">Nationality</label><select id="nationality" class="fp-input"></select>
+            <small id="nationality-hint"></small></div>
+          <div class="fp-form-group"><label class="fp-label" for="nationality2">Second nationality (optional)</label><select id="nationality2" class="fp-input"></select></div>
           <div class="fp-form-group"><label class="fp-label">State / Province</label><input type="text" id="state" class="fp-input" placeholder="NY"></div>
           <div class="fp-form-group"><label class="fp-label">Zip / Postal Code</label><input type="text" id="zipCode" class="fp-input" placeholder="10001"></div>
           <div class="fp-form-group"><label class="fp-label">Current / Desired Job Title</label><input type="text" id="currentTitle" class="fp-input" placeholder="Software Engineer"></div>
-          <div class="fp-form-group"><label class="fp-label">Years of Experience</label><input type="number" id="yearsOfExperience" class="fp-input" value="2" min="0" max="50"></div>
+          <div class="fp-form-group"><label class="fp-label">Years of Experience</label><input type="number" id="yearsOfExperience" class="fp-input" min="0" max="50"></div>
           <div class="fp-form-group"><label class="fp-label">LinkedIn URL (optional)</label><input type="url" id="linkedIn" class="fp-input" placeholder="https://linkedin.com/in/yourname"></div>
           <div class="fp-form-group"><label class="fp-label">GitHub URL (optional)</label><input type="url" id="github" class="fp-input" placeholder="https://github.com/yourname"></div>
           <div class="fp-form-group"><label class="fp-label">Website / Portfolio (optional)</label><input type="url" id="website" class="fp-input" placeholder="https://yoursite.com"></div>

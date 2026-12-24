@@ -120,6 +120,30 @@ def open_page(browser, html, profile=PROFILE, url='https://careers.testco.exampl
     return page
 
 
+def open_full_page(browser, **store):
+    """The settings page (fullpage.html) from disk, with the same chrome stub."""
+    page = browser.new_page()
+    page.set_default_timeout(10000)
+    page.on('dialog', lambda d: d.dismiss())
+
+    def answer(route):
+        url = urlparse(route.request.url)
+        path = os.path.join(ROOT, url.path.lstrip('/'))
+        kinds = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml'}
+        ext = os.path.splitext(path)[1]
+        if url.hostname == 'vita.test' and ext in kinds and os.path.isfile(path):
+            route.fulfill(status=200, content_type=kinds[ext], body=read(url.path.lstrip('/')))
+        else:
+            route.fulfill(status=204, body='')
+    page.route('**/*', answer)
+    page.add_init_script(STUB % json.dumps(store))
+    page.goto('https://vita.test/fullpage.html')
+    page.wait_for_selector('[data-ab-card]', state='attached')
+    page.evaluate("document.getElementById('nav-learned-badge').closest('a').click()")
+    page.wait_for_timeout(300)
+    return page
+
+
 def start(page):
     return page.evaluate("__send({action: 'start'})")
 

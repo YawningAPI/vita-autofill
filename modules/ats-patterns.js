@@ -1887,6 +1887,7 @@ function fillElement(el, value) {
     vitaCheckPhoneValidity,
     vitaIsPhoneField,
     vitaDialCodeFor,
+    vitaOwnDialCode,
     vitaCountryIso,
     findPhoneCountryControl,
     vitaSetPhoneCountryControl,

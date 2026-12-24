@@ -32,6 +32,7 @@
     { id: 'clearance_level', question: 'If yes, what clearance level?', type: 'select', options: ['None', 'Public Trust', 'Confidential', 'Secret', 'Top Secret', 'TS/SCI'], category: 'logistics', answer: '' },
     { id: 'languages', question: 'Which languages do you speak fluently? (comma-separated)', type: 'text', category: 'logistics', answer: '' },
     { id: 'salary_min', question: 'What is your minimum acceptable annual salary? (number only)', type: 'text', category: 'logistics', answer: '' },
+    { id: 'over_18', question: 'Are you 18 or over?', type: 'yes_no', category: 'general', answer: '' },
     { id: 'worked_for_company', question: 'Default answer: have you worked for this employer before?', type: 'yes_no', category: 'general', answer: '' },
     { id: 'referred_by', question: 'Default answer: were you referred by an employee?', type: 'yes_no', category: 'general', answer: '' },
     { id: 'referral_name', question: 'Referral contact name (if any)', type: 'text', category: 'general', answer: '' },
@@ -101,7 +102,14 @@
   // Blank entries seed needs_review — nothing ever pre-selected.
   async function ensureSeeded() {
     let bank = await getAnswerBank();
-    if (bank && bank.length > 0) return bank;
+    if (bank && bank.length > 0) {
+      // Questions added in a later version join the saved ones, unanswered.
+      const have = new Set(bank.map(q => q.id));
+      const fresh = CURATED_QUESTIONS.filter(q => !have.has(q.id) && !q.answer)
+        .map(q => ({ ...q, origin: 'curated', status: 'needs_review', updatedAt: Date.now() }));
+      if (fresh.length) { bank = [...bank, ...fresh]; await saveAnswerBank(bank); }
+      return bank;
+    }
     const seed = CURATED_QUESTIONS.map(q => ({
       ...q,
       origin: "curated",
