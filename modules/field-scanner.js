@@ -631,8 +631,8 @@
     let lbl = null;
     if (input.id) { try { lbl = tree.querySelector(`label[for="${CSS.escape(input.id)}"]`); } catch (e) {} }
     if (!lbl) lbl = input.closest('label');
-    try { (lbl || input).click(); } catch (e) {}
-    if (!input.checked && input.type === 'radio') { try { input.click(); } catch (e) {} }
+    vitaSafeClick(lbl || input, 'choice');
+    if (!input.checked && input.type === 'radio') vitaSafeClick(input, 'choice');
   }
 
   /**

@@ -516,13 +516,13 @@ async function vitaSetPhoneCountryControl(ctrl, parts) {
     const iti = ctrl.closest && ctrl.closest('.iti');
     if (iti) {
       const trigger = iti.querySelector('.iti__selected-flag, .iti__selected-country, button[aria-haspopup]') || ctrl;
-      trigger.click();
+      vitaSafeClick(trigger, 'open-dropdown');
       await new Promise(r => setTimeout(r, 150));
       const list = (iti.querySelector('.iti__country-list') || document.querySelector('.iti__country-list, .iti--container .iti__country-list'));
       if (list) {
         const items = [...list.querySelectorAll('[data-dial-code]')].filter(li => li.getAttribute('data-dial-code') === parts.cc);
         const pick = items.find(li => (li.getAttribute('data-country-code') || '').toUpperCase() === parts.iso) || items[0];
-        if (pick) { pick.click(); return true; }
+        if (pick) return vitaSafeClick(pick, 'option');
       }
       try { document.body.click(); } catch (e) {}
       return false;
@@ -918,7 +918,7 @@ async function openAndCollectDropdown(el) {
     try {
       el.focus();
       el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      el.click();
+      vitaSafeClick(el, 'open-dropdown');
     } catch (e) {}
     await new Promise(r => setTimeout(r, 240));
     optEls = collectDropdownOptionElements(el);
@@ -1060,7 +1060,7 @@ async function selectCustomDropdownOption(el, opts) {
     try { hit.el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
     try {
       hit.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-      hit.el.click();
+      vitaSafeClick(hit.el, 'option');
     } catch (e) {}
     await new Promise(r => setTimeout(r, 80));
     try {
@@ -1206,29 +1206,6 @@ function _fillYesNoGeneric(profile) {
     if (match) { sel.value = match.value; sel.dispatchEvent(new Event('change', { bubbles: true })); filled++; }
   });
   return filled;
-}
-
-/**
- * Find a generic "Next / Continue" button on any page.
- */
-function findGenericNextButton() {
-  return [...document.querySelectorAll('button, input[type="submit"], a[role="button"]')]
-    .find(el => el.offsetParent &&
-      /\b(next|continue|proceed|forward|weiter|suivant|siguiente)\b/i
-        .test(el.textContent + el.value + (el.getAttribute('aria-label') || ''))
-    ) || null;
-}
-
-/**
- * Find a generic "Submit / Apply" button on any page.
- */
-function findGenericSubmitButton() {
-  return [...document.querySelectorAll('button, input[type="submit"]')]
-    .find(el => el.offsetParent &&
-      /\b(submit|apply|send|finish|complete|review.*submit|einreichen)\b/i
-        .test(el.textContent + el.value + (el.getAttribute('aria-label') || '')) &&
-      !/next|continue/i.test(el.textContent + el.value)
-    ) || null;
 }
 
 /**
@@ -1535,8 +1512,7 @@ function fillEEOElement(el) {
     const lbl = el.closest('label') || (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
     const t = ((lbl ? lbl.textContent : el.value) || '').trim();
     if (!DECLINE.test(t)) return false;
-    lbl ? lbl.click() : el.click();
-    return true;
+    return vitaSafeClick(lbl || el, 'choice');
   }
   return false;
 }
@@ -1556,8 +1532,7 @@ function fillXPathElement(el, value, mapping, profile) {
     const t = ((lbl ? lbl.textContent : el.value) || '').trim().toLowerCase();
     const want = String(value).trim().toLowerCase();
     if (!want || !(t.startsWith(want) || t.includes(want))) return false;
-    lbl ? lbl.click() : el.click();
-    return true;
+    return vitaSafeClick(lbl || el, 'choice');
   }
   if (el.value && String(el.value).trim()) return false;
   fillElement(el, String(value));
@@ -1784,8 +1759,7 @@ function fillRadioGroupsByName(container, profile) {
       for (const r of radios) {
         if (matchYesNoOption(textFor(r), answer)) {
           const lbl = labelFor(r);
-          lbl ? lbl.click() : r.click();
-          filled++;
+          if (vitaSafeClick(lbl || r, 'choice')) filled++;
           break;
         }
       }
@@ -1798,8 +1772,7 @@ function fillRadioGroupsByName(container, profile) {
       const target = radios.find(r => textFor(r).toLowerCase().includes(want));
       if (target) {
         const lbl = labelFor(target);
-        lbl ? lbl.click() : target.click();
-        filled++;
+        if (vitaSafeClick(lbl || target, 'choice')) filled++;
       }
     }
   }
@@ -1963,79 +1936,15 @@ function uploadFileToInput(input, base64, fileName, mimeType) {
 }
 
 /**
- * Find the Next button for the current ATS step.
- * Returns the element or null.
- */
-function findATSNextButton(atsConfig) {
-  for (const xp of (atsConfig.nextBtnXpaths || [])) {
-    try {
-      const el = evaluateXPath(xp);
-      if (isRendered(el)) return el;
-    } catch (e) {}
-  }
-  if (atsConfig.nextBtn) {
-    try {
-      const el = document.querySelector(atsConfig.nextBtn);
-      if (isRendered(el)) return el;
-    } catch (e) {}
-  }
-  // Generic fallback
-  const candidates = [...document.querySelectorAll('button, input[type="submit"], a.btn')];
-  return candidates.find(el =>
-    el.offsetParent &&
-    /next|continue|proceed/i.test(el.textContent + el.value + (el.getAttribute('title') || ''))
-  ) || null;
-}
-
-/**
- * Find the Submit button for the current ATS form.
- */
-function findATSSubmitButton(atsConfig) {
-  for (const xp of (atsConfig.submitBtnXpaths || [])) {
-    try {
-      const el = evaluateXPath(xp);
-      if (isRendered(el)) return el;
-    } catch (e) {}
-  }
-  if (atsConfig.submitBtn) {
-    try {
-      for (const sel of atsConfig.submitBtn.split(', ')) {
-        const el = document.querySelector(sel.trim());
-        if (isRendered(el)) return el;
-      }
-    } catch (e) {}
-  }
-  const candidates = [...document.querySelectorAll('button, input[type="submit"]')];
-  return candidates.find(el =>
-    el.offsetParent &&
-    /submit|apply|send/i.test(el.textContent + el.value + (el.getAttribute('title') || ''))
-  ) || null;
-}
-
-/**
- * Find the board-level "start apply" control (job page → application form).
- * Simplify pack applyButtonPaths feed this; falls back to generic apply links.
- */
-function findATSApplyButton(atsConfig) {
-  for (const xp of (atsConfig.applyBtnXpaths || [])) {
-    try {
-      const el = evaluateXPath(xp);
-      if (isRendered(el)) return el;
-    } catch (e) {}
-  }
-  return [...document.querySelectorAll('a, button')].find(el =>
-    el.offsetParent &&
-    /apply\s*(now|for this job|to this|$)/i.test((el.textContent || '').trim().slice(0, 60))
-  ) || null;
-}
-
-/**
  * Check whether a Workday-style done/confirmation page is showing.
  */
 function isATSDone(atsConfig) {
   for (const xp of (atsConfig.doneXpaths || [])) {
     try {
-      if (evaluateXPath(xp)) return true;
+      // Rules like //*[contains(., "submitted")] also match every ancestor and
+      // any hidden script holding the site's messages: judge the innermost hits.
+      const hits = evaluateXPathAll(xp, 1000);
+      if (hits.some(el => isRendered(el) && !hits.some(o => o !== el && el.contains(o)))) return true;
     } catch (e) {}
   }
   if (!atsConfig.doneIndicator) return false;
@@ -2131,9 +2040,6 @@ function fillElement(el, value) {
     uploadFileToInput,
     isCoverLetterFileInput,
     attachDocsToFileInputs,
-    findATSNextButton,
-    findATSSubmitButton,
-    findATSApplyButton,
     isATSDone,
     detectQuestionType,
     resolveYesNoAnswer,
@@ -2144,8 +2050,6 @@ function fillElement(el, value) {
     fillWithGenericFormat,
     fillWithGenericFormatPaced,
     getGenericLabelText,
-    findGenericNextButton,
-    findGenericSubmitButton,
     isConfirmationPage,
     evaluateXPath,
     evaluateXPathAll,

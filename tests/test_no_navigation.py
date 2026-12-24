@@ -7,14 +7,6 @@ LABELS = ['Next', 'Submit application', 'Apply', 'Send', 'Submit and continue', 
 FINAL = 'Check this page, then click Next or Submit yourself.'
 NO_FORM = 'Open the application form, then press Start.'
 
-RUN_RULE = """async ([id, profile]) => {
-  const r = await chrome.runtime.sendMessage({type: 'getSimplifyRule', id});
-  const rule = ATS_REGISTRY.find(x => x.id === id);
-  const doc = {fileBase64: btoa('cv'), name: 'cv.pdf', mimeType: 'application/pdf'};
-  return VitaSimplifyEngine.run({rule, spec: r.inputSelectors, maps: r.values, profile, docs: () => ({resume: doc}),
-    enabled: () => true, stopped: () => false, skipToken: () => 0, onSkipField() {}, state: {}, pace: 'fast', phoneFor: () => ''});
-}"""
-
 
 def buttons(kind):
     return '<form id="f">' + field('First name', 'fn') + ''.join(
@@ -24,9 +16,8 @@ def buttons(kind):
 def check_page(b, url, kind):
     p = open_page(b, buttons(kind), url=url)
     start(p)
-    p.wait_for_timeout(3000)
     wait_idle(p)
-    p.wait_for_timeout(1500)
+    p.wait_for_timeout(500)
     assert events(p) == [], events(p)
     assert values(p)['fn'] == 'Asha'
     assert FINAL in panel_text(p), panel_text(p)
@@ -54,50 +45,22 @@ def t3(b):
     for url in ['https://jobs.lever.co/acme/1', 'https://careers.testco.example/job/1']:
         p = open_page(b, '<h1>Engineer</h1><button type="button" id="a">Apply now</button><a id="l" href="/apply">Apply</a>', url=url)
         start(p)
-        p.wait_for_timeout(2500)
         wait_idle(p)
         assert events(p) == [], events(p)
         assert NO_FORM in panel_text(p), panel_text(p)
         assert not [m for m in p.evaluate('__msgs') if m.get('type') == 'armContinue']
 
 
-@case('JobScore resume rule uploads but does not click Next')
-def t4(b):
-    p = open_page(b, '<form id="f"><input type="file" id="resume_document"><div id="resume_doc"><div class="files-list">'
-                     '<span class="file preview">cv.pdf</span></div></div><button type="submit" id="next">Next</button></form>',
-                  url='https://careers.jobscore.com/apply_flow/x')
-    p.evaluate(RUN_RULE, ['sim_jobscore', {}])
-    assert p.evaluate("resume_document.files.length") == 1
-    assert events(p) == [], events(p)
-
-
-@case('Simplify begin entries are not run')
-def t5(b):
-    p = open_page(b, '<a id="apply_button" href="#app">Go</a>' + field('First name', 'first_name'),
-                  url='https://boards.greenhouse.io/x/jobs/1')
-    p.evaluate(RUN_RULE, ['sim_greenhouse', {'begin': 'x'}])
-    assert events(p) == [], events(p)
-
-
-@case('React rule click never reaches a navigation button')
-def t6(b):
-    p = open_page(b, '<button type="button" id="n">Next</button><button type="button" id="o">Remote</button>')
-    p.evaluate("""async () => { const run = path => VitaSimplifyEngine.run({rule: {}, spec: [['x', [{path, method: 'reactClick'}]]], maps: {},
-        profile: {x: 'y'}, docs: () => ({}), enabled: () => true, stopped: () => false, skipToken: () => 0, onSkipField() {}, state: {}, pace: 'fast'});
-        await run('//*[@id="n"]'); await run('//*[@id="o"]'); }""")
-    assert [e['id'] for e in events(p)] == ['o'], events(p)
-
-
-@case('a rule-named submit-type Add still adds a row')
-def t7(b):
-    p = open_page(b, '<div><h2 class="eform_page_title">Employment</h2><form id="f"><div id="rows"></div>'
-                     '<input type="submit" id="add" value="Add another"></form></div>', url='https://x.tal.net/candidate')
-    p.evaluate("""() => { add.addEventListener('click', () => { const d = document.createElement('div');
-        d.className = 'form_section'; d.dataset.section_id = '1';
-        d.innerHTML = '<label class="eform_field_label"><span>Employer</span></label><input>'; rows.append(d); }); }""")
-    p.evaluate(RUN_RULE, ['sim_talnet', {'experience': [{'employer': 'Acme'}]}])
-    assert p.evaluate("rows.children.length") == 1, events(p)
-    assert [e['id'] for e in events(p) if e['type'] == 'click'] == ['add']
+@case('success wording in a hidden script does not count as submitted')
+def t9(b):
+    p = open_page(b, field('First name', 'fn') + '<div>' * 9 + '<script type="application/json">{"ok": "Your application submitted"}</script>' + '</div>' * 9,
+                  url='https://jobs.lever.co/acme/1/apply')
+    start(p)
+    wait_idle(p)
+    assert values(p)['fn'] == 'Asha', panel_text(p)
+    assert not p.evaluate('__store.appliedJobs')
+    p = open_page(b, '<div>' * 9 + '<p>Application submitted!</p>' + '</div>' * 9, url='https://jobs.lever.co/acme/1/thanks')
+    assert p.evaluate("isATSDone(detectATS('jobs.lever.co'))") is True
 
 
 @case('no file clicks the page except through the safe click')

@@ -112,8 +112,9 @@ def open_page(browser, html, profile=PROFILE, url='https://careers.testco.exampl
         page.clock.install()
     page.goto(url)
     page.evaluate(STUB % json.dumps(profile))
-    for name in script_list('background.js') + ['modules/page-bridge.js']:
-        page.add_script_tag(content=read(name))
+    for name in script_list('popup.js') + ['modules/page-bridge.js']:
+        # Extension scripts never appear in the page's own DOM, so take the tag out.
+        page.add_script_tag(content=read(name)).evaluate('e => e.remove()')
     page.wait_for_timeout(50) if not clock else page.clock.run_for(50)
     page.evaluate('__events.length = 0')
     return page
@@ -185,7 +186,7 @@ def main():
                 here = [t for t in tb if os.path.basename(t.filename).startswith('test_')]
                 if here:
                     print(f'      line {here[-1].lineno}: {here[-1].line}')
-                print(f'      {type(err).__name__}: {str(err).splitlines()[0][:400] if str(err) else ''}', flush=True)
+                print(f'      {type(err).__name__}: {' | '.join(str(err).split(chr(10))[:12])[:500]}', flush=True)
             for page in [pg for ctx in browser.contexts for pg in ctx.pages]:
                 page.close()
         browser.close()

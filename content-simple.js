@@ -7,7 +7,6 @@ if (window.__vitaContentScript) {
 window.__vitaContentScript = true;
 
 let isRunning = false;
-let continuedRun = false; // started again by background after the apply link navigated
 let config = {};
 let appliedCount = 0;
 let skippedCount = 0;
@@ -16,7 +15,6 @@ let lastActivityTime = Date.now(); // Track last activity for stuck detection
 
 // SECURITY: Ultimate protection flag - bot can ONLY run if user explicitly clicked Start
 let userExplicitlyClickedStart = false;
-let awaitingReview = false; // fill finished; only the panel's Submit / I'll submit is pending
 let skipFieldSeq = 0;       // incremented by Skip button in Vita panel to abort stuck fields
 
 // Resume/CV data for automatic upload (legacy single-resume fallback)
@@ -311,31 +309,6 @@ function log(msg) {
 // Attendre
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-// Cliquer - PROTECTED: Only works if bot is running
-async function click(element) {
-  // CRITICAL SECURITY CHECK: Prevent ANY clicks if bot is not explicitly started
-  if (!isRunning || !userExplicitlyClickedStart) {
-    console.error(' SECURITY VIOLATION: Attempted click() but bot is NOT running!');
-    console.error(' isRunning:', isRunning, '| userExplicitlyClickedStart:', userExplicitlyClickedStart);
-    console.error(' Click BLOCKED for security');
-    console.trace('Call stack:'); // Show where this was called from
-    return; // BLOCK THE CLICK
-  }
-
-  // Web-component buttons keep the real <button> in a shadow root; a click on
-  // the host element doesn't reach its handler.
-  let target = element;
-  for (let i = 0; i < 3 && target && target.tagName !== 'BUTTON' && target.tagName !== 'A'; i++) {
-    const inner = (target.shadowRoot && target.shadowRoot.querySelector('button, a, [role="button"]'))
-      || target.querySelector?.(':scope > spl-button, :scope > *[class*="button"]');
-    if (!inner || inner === target) break;
-    target = inner;
-  }
-  (target || element).click();
-  updateActivity(); // Update activity on every click
-  await wait(500);
 }
 
 // Update last activity time
@@ -1109,9 +1082,9 @@ function wfClickChoice(input) {
       try { lbl = root.querySelector(`label[for="${CSS.escape(input.id)}"]`); } catch (e) {}
     }
     if (!lbl && input.closest) lbl = input.closest('label');
-    if (lbl) lbl.click(); else input.click();
-    if (input.type === 'radio' && !input.checked) input.click();
-  } catch (e) { try { input.click(); } catch (e2) {} }
+    vitaSafeClick(lbl || input, 'choice');
+    if (input.type === 'radio' && !input.checked) vitaSafeClick(input, 'choice');
+  } catch (e) {}
 }
 function wfFillRadio(field, value) {
   const els = field.els || [];
@@ -2486,8 +2459,7 @@ function fillEEODecline(container) {
     const idx = VITA_TAXONOMY.matchDeclineOption(labels);
     if (idx >= 0) {
       const lbl = group.querySelector(`label[for="${radios[idx].id}"]`) || radios[idx].closest('label');
-      lbl ? lbl.click() : radios[idx].click();
-      filled++;
+      if (vitaSafeClick(lbl || radios[idx], 'choice')) filled++;
     } else {
       eeoLabels.push(label);
     }
@@ -2704,53 +2676,39 @@ async function learnPageQuestions() {
   }
 }
 
-// Filling is done once the review step shows: the popup flips back to Start
-// while the panel keeps Submit / I'll submit. Flags stay set so the user's
-// Submit click can still go through.
-function markFillFinished() {
-  awaitingReview = true;
-  try { chrome.storage.local.set({ isRunning: false }); } catch (e) {}
+// ─── Fill one page ──────────────────────────────────────────────────────────
+
+const CHECK_PAGE_TEXT = 'Check this page, then click Next or Submit yourself.';
+const NO_FORM_TEXT = 'Open the application form, then press Start.';
+const filledText = n => `Filled ${n} field${n === 1 ? '' : 's'}`;
+
+/** Is there anything here to fill? Job posts often have only an Apply button. */
+function pageHasForm() {
+  if (vitaScanFields({ withSection: false }).length) return true;
+  if (deepQueryAll('input[type="file"], button[aria-haspopup="listbox"]').length) return true;
+  // Workday-style sections start empty, with only an "Add" button.
+  return deepQueryAll('button, input[type="button"]').some(b => isRendered(b) && /^\s*add\b/i.test(b.textContent || b.value || ''));
+}
+
+/** Every page fill ends here: one page, then it is the user's turn. */
+async function endPageFill({ message, kind, filled = 0, t0, ats }) {
+  isRunning = false;
+  userExplicitlyClickedStart = false;
+  wfLoopActive = false;
+  wfMarkCurrentStepObserved();
+  document.getElementById('vita-fill-progress')?.remove();
+  try { await chrome.storage.local.set({ isRunning: false }); } catch (e) {}
+  try {
+    window.VITA_ANALYTICS?.track('fill_complete', { site: location.hostname, ats: ats ? ats.id : undefined,
+      custom: ats && ats.custom ? 1 : 0, fieldsFilled: filled, steps: 1, ms: Date.now() - t0 });
+  } catch (e) {}
   try { chrome.runtime.sendMessage({ type: 'botStopped' }); } catch (e) {}
+  if (vitaPanel.isOpen()) vitaPanel.done(message, kind);
+  log(` ${message}`);
 }
 
-// Fill-first review bar: pause before the FINAL submit so the user reviews.
-// Returns a Promise resolving true (submit) or false (stop).
-function showSubmitReviewBar(atsName, stats) {
-  if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) {
-    return vitaPanel.review(`Filled ${stats} on ${atsName}. Check the form, then submit.`);
-  }
-  return new Promise(resolve => {
-    const existing = document.getElementById('vita-review-bar');
-    if (existing) existing.remove();
-    const ok = typeof statusColor === 'function' ? statusColor('ok') : '#1e40af';
-    const s = typeof surface === 'function' ? surface() : { bg: '#0f172a', text: '#fff', sub: '#cbd5e1', border: '#334155' };
-    const bar = document.createElement('div');
-    bar.id = 'vita-review-bar';
-    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:999999;' +
-      `background:${s.bg};color:${s.text};border-top:3px solid ${ok};` +
-      'padding:14px 20px;display:flex;gap:12px;align-items:center;' +
-      'justify-content:center;box-shadow:0 -4px 24px rgba(0,0,0,.35);' +
-      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;';
-    bar.innerHTML =
-      `<span><span style="font-size:11px;font-weight:700;letter-spacing:.08em;color:${ok};">REVIEW</span>&nbsp;&nbsp;Filled ${stats} on ${atsName}. Check the form, then:</span>` +
-      `<button id="vita-rb-submit" style="padding:8px 18px;background:${ok};color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Submit application</button>` +
-      `<button id="vita-rb-stop" style="padding:8px 18px;background:transparent;color:${s.text};border:1px solid ${s.border};border-radius:8px;cursor:pointer;">I'll submit myself</button>`;
-    document.body.appendChild(bar);
-    document.getElementById('vita-rb-submit').addEventListener('click', () => { bar.remove(); resolve(true); });
-    document.getElementById('vita-rb-stop').addEventListener('click', () => { bar.remove(); resolve(false); });
-    setTimeout(() => { if (document.getElementById('vita-review-bar')) { bar.remove(); resolve(false); } }, 5 * 60 * 1000);
-  });
-}
-
-// ─── ATS Filler Loop ────────────────────────────────────────────────────────
-
-/**
- * Multi-step ATS form filler. Runs until confirmation page or maxSteps.
- */
-async function runATSFillerLoop(atsConfig) {
-  const MAX_STEPS = 20;
-  let step = 0;
-
+/** Fill the page in view on a known platform. Never advances or submits. */
+async function fillPlatformPage(atsConfig) {
   // Documents are picked in parallel and never hold up field filling: the
   // upload step waits at most a moment for them, then carries on without.
   let docs = { resume: null, coverLetter: null };
@@ -2771,246 +2729,156 @@ async function runATSFillerLoop(atsConfig) {
   } catch (e) {}
   const loopT0 = Date.now();
   let loopFilledTotal = 0;
-  let zeroFillStreak = 0;
   try { window.VITA_ANALYTICS?.track('fill_start', { site: window.location.hostname, ats: atsConfig.id, custom: atsConfig.custom ? 1 : 0 }); } catch (e) {}
 
-  log(` ATS loop started: ${atsConfig.name}, up to ${MAX_STEPS} steps`);
+  log(` Filling this page: ${atsConfig.name}`);
   if (typeof vitaClearFillReport === 'function') vitaClearFillReport();
 
-  while (isRunning && step < MAX_STEPS) {
-    step++;
-    updateActivity();
+  updateActivity();
 
-    // Check if done
-    if (isATSDone(atsConfig)) {
-      log(` ATS application complete after ${step} steps`);
-      await recordATSApplication(atsConfig);
-      break;
-    }
-
-    await wait(1500); // Let dynamic content settle
-
-    // Replay this site's saved manual corrections before any deterministic pass.
-    let overrideFilled = 0;
-    try {
-      const ov = await applySiteOverrides(typeof vitaScanFields === 'function' ? vitaScanFields() : []);
-      overrideFilled = ov.filled || 0;
-      if (overrideFilled > 0) {
-        log(` override replayed ${overrideFilled}`);
-        try { window.VITA_ANALYTICS?.track('override_replayed', { site: window.location.hostname, count: overrideFilled }); } catch (e) {}
-      }
-    } catch (e) {}
-
-    // Board → form assist: on job-board pages the pack knows the "start apply"
-    // control. Click once, then continue filling the form that appears.
-    if (step === 1 && !continuedRun && typeof findATSApplyButton === 'function') {
-      try {
-        const applyBtn = findATSApplyButton(atsConfig);
-        if (applyBtn) {
-          const href = applyBtn.tagName === 'A' ? applyBtn.getAttribute('href') || '' : '';
-          if (href && !href.startsWith('#') && !/^javascript:/i.test(href)) {
-            // The form is a separate page: this script won't survive the
-            // navigation, so arm a one-shot continuation and follow the link
-            // in this tab (never a new tab, which would lose the run).
-            log(' Apply link opens the form on a new page — continuing there');
-            if (typeof vitaPanel !== 'undefined') vitaPanel.status('Opening the application form…');
-            await sendToBackground({ type: 'armContinue' });
-            location.assign(new URL(href, location.href).href);
-            return;
-          }
-          log(' Board "apply" control found — opening the application form');
-          await click(applyBtn);
-          await wait(3000);
-        }
-      } catch (e) {}
-    }
-
-    // Same-page Apply click above may have just revealed the form; replay
-    // again so corrections land before the rule engine and generic passes.
-    try {
-      const ov2 = await applySiteOverrides(typeof vitaScanFields === 'function' ? vitaScanFields() : []);
-      if (ov2.filled > overrideFilled) {
-        overrideFilled = ov2.filled;
-        log(` override replayed ${ov2.filled}`);
-        try { window.VITA_ANALYTICS?.track('override_replayed', { site: window.location.hostname, count: ov2.filled }); } catch (e) {}
-      }
-    } catch (e) {}
-
-    try { if (typeof vitaPanel !== 'undefined') vitaPanel.status(`Filling ${atsConfig.name} · step ${step}`, 'info'); } catch (e) {}
-    await verifyExperienceDescriptions();
-
-    // Simplify-format rule engine: the platform's full rule (actions, option
-    // paths, value maps, repeated sections) runs first. Vita's own passes
-    // below then cover anything the rule doesn't.
-    let engineFilled = 0;
-    const skippedLabels = [];
-    if (atsConfig.hasSpec && typeof VitaSimplifyEngine !== 'undefined' && typeof VitaSimplifyProfile !== 'undefined') {
-      try {
-        if (!simplifySpec) {
-          const r = await sendToBackground({ type: 'getSimplifyRule', id: atsConfig.id });
-          simplifySpec = r && r.success ? r : { inputSelectors: [], values: {} };
-        }
-        await Promise.race([docsReady, wait(2500)]);
-        const res = await VitaSimplifyEngine.run({
-          rule: atsConfig,
-          spec: simplifySpec.inputSelectors,
-          maps: simplifySpec.values,
-          profile: VitaSimplifyProfile.buildSimplifyProfile(profile, simplifySpec.values, docs),
-          docs: () => applyDocOverride(docs),
-          enabled: (field, keyPath) => VitaSimplifyProfile.simplifyFieldEnabled(keyPath ? keyPath.split(/[.[]/)[0] : field),
-          stopped: () => !isRunning,
-          skipToken: () => skipFieldSeq,
-          onSkipField: (lbl) => {
-            if (lbl && !skippedLabels.includes(lbl)) skippedLabels.push(lbl);
-            try { if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) vitaPanel.needs(skippedLabels); } catch (e) {}
-          },
-          state: engineState,
-          pace: config.fillPace || 'natural',
-          phoneFor: (el) => (typeof pickPhoneFormat === 'function' ? pickPhoneFormat(el, profile) : ''),
-        });
-        engineFilled = res.filled.length;
-        if (engineFilled) log(` Step ${step}: ${atsConfig.name} rules filled ${res.filled.join(', ')}`.substring(0, 200));
-        if (res.skipped && res.skipped.length) log(` Step ${step}: skipped ${res.skipped.join(', ')}`.substring(0, 200));
-        if (res.failed.length) log(` Step ${step}: rule could not fill ${res.failed.join(', ')}`.substring(0, 200));
-        res.kept.forEach(k => log(` ${k === 'coverLetter' ? 'cover letter' : k} field already has a file — keeping yours`));
-      } catch (e) { log(` Rule engine error: ${e.message}`); }
-    }
-
-    // Fill visible form fields using hardcoded patterns, then by label for
-    // anything the site map missed (basic details never depend on AI).
-    let filledCount = overrideFilled + engineFilled + fillATSForm(atsConfig, profile, coverLetter);
-    if (typeof fillWithGenericFormatPaced === 'function') filledCount += await fillWithGenericFormatPaced(profile, pacePause);
-    else {
-      if (typeof fillWithGenericFormat === 'function') filledCount += fillWithGenericFormat(profile);
-      if (typeof fillCustomDropdownsAsync === 'function') filledCount += await fillCustomDropdownsAsync(document.body, profile);
-    }
-    // Label pass: every field still empty, read by its label (rules are a speed-up only).
-    filledCount += await runLabelPass();
-    loopFilledTotal += filledCount;
-    zeroFillStreak = filledCount === 0 ? zeroFillStreak + 1 : 0;
-    log(` Step ${step}: filled ${filledCount} field${filledCount === 1 ? '' : 's'}`);
-    if (zeroFillStreak >= 3) {
-      log(' No new fields filled for 3 consecutive steps — stopping loop to avoid spinning');
-      break;
-    }
-
-    // Multi-entry work/education loops ("Add Another") + skills picker
-    if (typeof fillLoopSections === 'function') {
-      const loops = await fillLoopSections(profile);
-      if (loops.work.filled > 0) log(` Work history: filled ${loops.work.filled} (+${loops.work.added} rows)`);
-      if (loops.education.filled > 0) log(` Education: filled ${loops.education.filled} (+${loops.education.added} rows)`);
-      loopFilledTotal += loops.work.filled + loops.education.filled;
-      try {
-        if (loops.work.added > 0) window.VITA_ANALYTICS?.track('loop_rows_added', { site: window.location.hostname, kind: 'work', rows: loops.work.added });
-        if (loops.education.added > 0) window.VITA_ANALYTICS?.track('loop_rows_added', { site: window.location.hostname, kind: 'education', rows: loops.education.added });
-      } catch (e) {}
-    }
-    if (typeof fillSkillsPicker === 'function') {
-      const added = await fillSkillsPicker(profile);
-      if (added > 0) log(` Skills picker: added ${added}`);
-    }
-
-    // Resume into the ATS's known input first, then any remaining resume /
-    // cover-letter inputs. Inputs that already hold a file are skipped.
-    await Promise.race([docsReady, wait(2500)]);
-    const resume = applyDocOverride(docs).resume;
-    if (resume && (atsConfig.fileInput || atsConfig.fileInputXpath)) {
-      const uploaded = uploadResumeToATS(atsConfig, resume.fileBase64,
-        resume.name || resume.fileName, resume.mimeType || resume.fileType);
-      if (uploaded) log(` Resume uploaded: ${resume.name || resume.fileName}`);
-    }
-    attachDocsForStep(docs);
-    if (/smartrecruiters\.com|myworkdayjobs|workday/i.test(window.location.hostname) && docs.resume && step === 1) {
-      for (let w = 0; w < 8; w++) {
-        await wait(500);
-        const hasText = [...document.querySelectorAll('textarea')].some(t => t.value && t.value.trim() && !t.dataset.vitaDescCleaned);
-        if (hasText) break;
-      }
-    }
-    await verifyExperienceDescriptions();
-
-    // Location autocomplete (Lever et al.): pick a suggestion so the hidden
-    // location id is set, otherwise the field may not validate on submit.
-    await fillLocationAutocomplete(atsConfig);
-
-    // AI for what's left (incl. radios / checkboxes), then rescan for
-    // conditional fields revealed by the answers.
-    const unfilledFields = collectUnfilledFields();
-    try {
-      if (typeof showFillProgressBar === 'function') showFillProgressBar(loopFilledTotal, unfilledFields.length, Math.max(1, loopFilledTotal + unfilledFields.length));
-    } catch (e) {}
-    const rest = await fillRemainingWithRescan(`Step ${step}`);
-    loopFilledTotal += rest.filled;
-
-    // EEO fuzzy-decline hard override (runs after AI so prompts can't self-identify)
-    const eeoFilled = fillEEODecline(document.body);
-    if (eeoFilled > 0) {
-      log(` EEO decline-to-answer: filled ${eeoFilled}`);
-      try { window.VITA_ANALYTICS?.track('eeo_decline_used', { site: window.location.hostname, count: eeoFilled }); } catch (e) {}
-    }
-
-    // Iterative learning: harvest ALL page questions (incl. filled + radios)
-    // for full-page review + AI normalize. Runs once per page load.
-    await learnPageQuestions();
-
-    await wait(800);
-
-    // Find and click Next or Submit
-    const submitBtn = findATSSubmitButton(atsConfig);
-    const nextBtn = findATSNextButton(atsConfig);
-
-    if (submitBtn && isSubmitStep(submitBtn)) {
-      // CAPTCHA present → never auto-submit. Fill-first handoff: leave the form
-      // filled and let the user solve the challenge and submit.
-      if (typeof hasCaptchaChallenge === 'function' && hasCaptchaChallenge()) {
-        log(' CAPTCHA detected on submit — handing off (form stays filled)');
-        try { window.VITA_ANALYTICS?.track('fill_captcha_handoff', { site: window.location.hostname, ats: atsConfig.id }); } catch (e) {}
-        markFillFinished();
-        await showSubmitReviewBar(atsConfig.name, `${loopFilledTotal + eeoFilled} fields (CAPTCHA — solve & submit yourself)` + lowConfidenceSummary() + regionMismatchNote);
-        break;
-      }
-      // Fill-first policy: user reviews, then decides. Never auto-submit.
-      markFillFinished();
-      const go = await showSubmitReviewBar(atsConfig.name, `${loopFilledTotal + eeoFilled} fields` + lowConfidenceSummary() + regionMismatchNote);
-      awaitingReview = false;
-      try {
-        window.VITA_ANALYTICS?.track(go ? 'fill_review_submit' : 'fill_review_manual',
-          { site: window.location.hostname, ats: atsConfig.id });
-      } catch (e) {}
-      if (go === 'skip') { log(' User clicked Skip — ending loop (form stays filled)'); break; }
-      if (!go) { log(' User chose manual submit — ending loop (form stays filled)'); break; }
-      log(' User confirmed — clicking Submit');
-      await click(submitBtn);
-      await wait(3000);
-      if (isATSDone(atsConfig)) {
-        await recordATSApplication(atsConfig);
-        break;
-      }
-      // Submit clicked but page did not reach a confirmation state. Re-clicking
-      // just spins (captcha / validation / slow server) — stop instead.
-      log(' Submit did not complete — stopping loop (check the page for validation or CAPTCHA)');
-      break;
-    } else if (nextBtn) {
-      log(` Clicking Next (step ${step})`);
-      await click(nextBtn);
-      await wait(2000);
-    } else {
-      log(' No Next/Submit button found — stopping ATS loop');
-      break;
-    }
+  if (isATSDone(atsConfig)) {
+    log(' This page is already a confirmation page');
+    await recordATSApplication(atsConfig);
+    await endPageFill({ message: 'This application is already submitted.', t0: loopT0, ats: atsConfig });
+    return;
   }
 
-  isRunning = false;
-  userExplicitlyClickedStart = false;
-  awaitingReview = false;
-  try { await chrome.storage.local.set({ isRunning: false }); } catch (e) {}
+  await wait(1500); // Let dynamic content settle
+
+  if (!pageHasForm()) {
+    await endPageFill({ message: NO_FORM_TEXT, kind: 'warn', t0: loopT0, ats: atsConfig });
+    return;
+  }
+
+  // Replay this site's saved manual corrections before any deterministic pass.
+  let overrideFilled = 0;
   try {
-    window.VITA_ANALYTICS?.track('fill_complete',
-      { site: window.location.hostname, ats: atsConfig.id, custom: atsConfig.custom ? 1 : 0, fieldsFilled: loopFilledTotal, steps: step, ms: Date.now() - loopT0 });
+    const ov = await applySiteOverrides(typeof vitaScanFields === 'function' ? vitaScanFields() : []);
+    overrideFilled = ov.filled || 0;
+    if (overrideFilled > 0) {
+      log(` override replayed ${overrideFilled}`);
+      try { window.VITA_ANALYTICS?.track('override_replayed', { site: window.location.hostname, count: overrideFilled }); } catch (e) {}
+    }
   } catch (e) {}
-  try { chrome.runtime.sendMessage({ type: 'botStopped' }); } catch (e) {}
-  try { if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) vitaPanel.done(`Done on ${atsConfig.name}: ${loopFilledTotal} fields filled. Check anything left blank.`); } catch (e) {}
-  log(' ATS filler loop ended');
+
+  try { if (typeof vitaPanel !== 'undefined') vitaPanel.status(`Filling ${atsConfig.name}`, 'info'); } catch (e) {}
+  await verifyExperienceDescriptions();
+
+  // Simplify-format rule engine: the platform's full rule (actions, option
+  // paths, value maps, repeated sections) runs first. Vita's own passes
+  // below then cover anything the rule doesn't.
+  let engineFilled = 0;
+  const skippedLabels = [];
+  if (atsConfig.hasSpec && typeof VitaSimplifyEngine !== 'undefined' && typeof VitaSimplifyProfile !== 'undefined') {
+    try {
+      if (!simplifySpec) {
+        const r = await sendToBackground({ type: 'getSimplifyRule', id: atsConfig.id });
+        simplifySpec = r && r.success ? r : { inputSelectors: [], values: {} };
+      }
+      await Promise.race([docsReady, wait(2500)]);
+      const res = await VitaSimplifyEngine.run({
+        rule: atsConfig,
+        spec: simplifySpec.inputSelectors,
+        maps: simplifySpec.values,
+        profile: VitaSimplifyProfile.buildSimplifyProfile(profile, simplifySpec.values, docs),
+        docs: () => applyDocOverride(docs),
+        enabled: (field, keyPath) => VitaSimplifyProfile.simplifyFieldEnabled(keyPath ? keyPath.split(/[.[]/)[0] : field),
+        stopped: () => !isRunning,
+        skipToken: () => skipFieldSeq,
+        onSkipField: (lbl) => {
+          if (lbl && !skippedLabels.includes(lbl)) skippedLabels.push(lbl);
+          try { if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) vitaPanel.needs(skippedLabels); } catch (e) {}
+        },
+        state: engineState,
+        pace: config.fillPace || 'natural',
+        phoneFor: (el) => (typeof pickPhoneFormat === 'function' ? pickPhoneFormat(el, profile) : ''),
+      });
+      engineFilled = res.filled.length;
+      if (engineFilled) log(` ${atsConfig.name} rules filled ${res.filled.join(', ')}`.substring(0, 200));
+      if (res.skipped && res.skipped.length) log(` skipped ${res.skipped.join(', ')}`.substring(0, 200));
+      if (res.failed.length) log(` rule could not fill ${res.failed.join(', ')}`.substring(0, 200));
+      res.kept.forEach(k => log(` ${k === 'coverLetter' ? 'cover letter' : k} field already has a file — keeping yours`));
+    } catch (e) { log(` Rule engine error: ${e.message}`); }
+  }
+
+  // Fill visible form fields using hardcoded patterns, then by label for
+  // anything the site map missed (basic details never depend on AI).
+  let filledCount = overrideFilled + engineFilled + fillATSForm(atsConfig, profile, coverLetter);
+  if (typeof fillWithGenericFormatPaced === 'function') filledCount += await fillWithGenericFormatPaced(profile, pacePause);
+  else {
+    if (typeof fillWithGenericFormat === 'function') filledCount += fillWithGenericFormat(profile);
+    if (typeof fillCustomDropdownsAsync === 'function') filledCount += await fillCustomDropdownsAsync(document.body, profile);
+  }
+  // Label pass: every field still empty, read by its label (rules are a speed-up only).
+  filledCount += await runLabelPass();
+  loopFilledTotal += filledCount;
+  log(` filled ${filledCount} field${filledCount === 1 ? '' : 's'}`);
+
+  // Multi-entry work/education loops ("Add Another") + skills picker
+  if (typeof fillLoopSections === 'function') {
+    const loops = await fillLoopSections(profile);
+    if (loops.work.filled > 0) log(` Work history: filled ${loops.work.filled} (+${loops.work.added} rows)`);
+    if (loops.education.filled > 0) log(` Education: filled ${loops.education.filled} (+${loops.education.added} rows)`);
+    loopFilledTotal += loops.work.filled + loops.education.filled;
+    try {
+      if (loops.work.added > 0) window.VITA_ANALYTICS?.track('loop_rows_added', { site: window.location.hostname, kind: 'work', rows: loops.work.added });
+      if (loops.education.added > 0) window.VITA_ANALYTICS?.track('loop_rows_added', { site: window.location.hostname, kind: 'education', rows: loops.education.added });
+    } catch (e) {}
+  }
+  if (typeof fillSkillsPicker === 'function') {
+    const added = await fillSkillsPicker(profile);
+    if (added > 0) log(` Skills picker: added ${added}`);
+  }
+
+  // Resume into the ATS's known input first, then any remaining resume /
+  // cover-letter inputs. Inputs that already hold a file are skipped.
+  await Promise.race([docsReady, wait(2500)]);
+  const resume = applyDocOverride(docs).resume;
+  if (resume && (atsConfig.fileInput || atsConfig.fileInputXpath)) {
+    const uploaded = uploadResumeToATS(atsConfig, resume.fileBase64,
+      resume.name || resume.fileName, resume.mimeType || resume.fileType);
+    if (uploaded) log(` Resume uploaded: ${resume.name || resume.fileName}`);
+  }
+  attachDocsForStep(docs);
+  if (/smartrecruiters\.com|myworkdayjobs|workday/i.test(window.location.hostname) && docs.resume) {
+    for (let w = 0; w < 8; w++) {
+      await wait(500);
+      const hasText = [...document.querySelectorAll('textarea')].some(t => t.value && t.value.trim() && !t.dataset.vitaDescCleaned);
+      if (hasText) break;
+    }
+  }
+  await verifyExperienceDescriptions();
+
+  // Location autocomplete (Lever et al.): pick a suggestion so the hidden
+  // location id is set, otherwise the field may not validate on submit.
+  await fillLocationAutocomplete(atsConfig);
+
+  // AI for what's left (incl. radios / checkboxes), then rescan for
+  // conditional fields revealed by the answers.
+  const unfilledFields = collectUnfilledFields();
+  try {
+    if (typeof showFillProgressBar === 'function') showFillProgressBar(loopFilledTotal, unfilledFields.length, Math.max(1, loopFilledTotal + unfilledFields.length));
+  } catch (e) {}
+  const rest = await fillRemainingWithRescan(atsConfig.name);
+  loopFilledTotal += rest.filled;
+
+  // EEO fuzzy-decline hard override (runs after AI so prompts can't self-identify)
+  const eeoFilled = fillEEODecline(document.body);
+  if (eeoFilled > 0) {
+    log(` EEO decline-to-answer: filled ${eeoFilled}`);
+    try { window.VITA_ANALYTICS?.track('eeo_decline_used', { site: window.location.hostname, count: eeoFilled }); } catch (e) {}
+  }
+
+  // Iterative learning: harvest ALL page questions (incl. filled + radios)
+  // for full-page review + AI normalize. Runs once per page load.
+  await learnPageQuestions();
+
+  loopFilledTotal += eeoFilled;
+  const captcha = typeof hasCaptchaChallenge === 'function' && hasCaptchaChallenge() ? ' Solve the CAPTCHA first.' : '';
+  await endPageFill({
+    message: `${filledText(loopFilledTotal)}${lowConfidenceSummary()}${regionMismatchNote}.${captcha} ${CHECK_PAGE_TEXT}`,
+    filled: loopFilledTotal, t0: loopT0, ats: atsConfig,
+  });
 }
 
 /** Fill a location autocomplete and click the first suggestion (Lever et al.).
@@ -3029,7 +2897,7 @@ async function fillLocationAutocomplete(atsConfig) {
     const dd = document.querySelector(atsConfig.locationDropdown
       || '.dropdown-results a, .dropdown-results li, .dropdown-location');
     if (dd && dd.offsetParent) {
-      dd.click();
+      if (!vitaSafeClick(dd, 'option')) return;
       input.dataset.vitaLocDone = '1';
       log(` Location autocomplete: selected "${(dd.textContent || '').trim().slice(0, 30)}"`);
     }
@@ -3134,7 +3002,7 @@ async function verifyExperienceDescriptions() {
         const editBtn = (entry.querySelector('button[data-test="experience-edit"], spl-button[aria-label*="Edit" i], button[aria-label*="Edit" i]')
           || (entry.shadowRoot && entry.shadowRoot.querySelector('button[data-test="experience-edit"], spl-button[aria-label*="Edit" i], button[aria-label*="Edit" i]')));
         if (!editBtn) { entry.dataset.vitaEntryVerified = '1'; continue; }
-        editBtn.click();
+        if (!vitaSafeClick(editBtn, 'edit-entry')) continue;
         await wait(300);
         const innerTas = typeof deepQueryAll === 'function'
           ? deepQueryAll('textarea').filter(t => (t.closest && t.closest('oc-experience-entry') === entry) || entry.contains(t))
@@ -3144,7 +3012,7 @@ async function verifyExperienceDescriptions() {
         }
         const saveBtn = (entry.querySelector('spl-button[aria-label="Save experience entry"], button[data-test="experience-save"], spl-button[data-test="experience-save"], oc-button[data-test="experience-save"]')
           || (entry.shadowRoot && entry.shadowRoot.querySelector('spl-button[aria-label="Save experience entry"], button[data-test="experience-save"], spl-button[data-test="experience-save"], oc-button[data-test="experience-save"]')));
-        if (saveBtn) { saveBtn.click(); await wait(300); }
+        if (saveBtn && vitaSafeClick(saveBtn, 'edit-entry')) await wait(300);
         entry.dataset.vitaEntryVerified = '1';
       }
     }
@@ -3329,23 +3197,6 @@ function collectUnfilledFieldsLegacy() {
   return results;
 }
 
-/** Returns true if the button text indicates final submit (not just Next) */
-function isSubmitStep(btn) {
-  let text = [btn.textContent, btn.value, btn.getAttribute('title')].filter(Boolean).join(' ');
-  // Web-component buttons: the label is slotted from the host, and the
-  // wrapper often says what it is (oc-button data-test="footer-submit").
-  let node = btn;
-  for (let i = 0; i < 3; i++) {
-    const host = node.getRootNode && node.getRootNode().host;
-    if (!host) break;
-    const tagged = host.closest('[data-test], [data-testid]');
-    text += ' ' + host.textContent + ' ' + (tagged ? (tagged.getAttribute('data-test') || tagged.getAttribute('data-testid')) : '');
-    node = host;
-  }
-  text = text.toLowerCase();
-  return /submit|apply now|send application|finish|complete/i.test(text) && !/next|continue/i.test(text);
-}
-
 /** Record completed ATS application in storage */
 async function recordATSApplication(atsConfig) {
   const job = {
@@ -3470,10 +3321,9 @@ function wfStepObserverCheck() {
   wfLoopActive = true;
   isRunning = true;
   userExplicitlyClickedStart = true;
-  awaitingReview = false;
   try { chrome.storage.local.set({ isRunning: true }); } catch (e) {}
   try { chrome.runtime.sendMessage({ type: 'botStarted' }); } catch (e) {}
-  Promise.resolve().then(() => runUnknownSiteLoop()).catch(e => {
+  Promise.resolve().then(() => fillUnknownPage()).catch(e => {
     wfLoopActive = false;
     log(` SPA step rerun error: ${e.message}`);
   });
@@ -3521,18 +3371,11 @@ function wfInstallStepObserver() {
   });
 }
 
-/**
- * Multi-step loop for unknown sites.
- * Pass 1: saved custom format + generic label fill.
- * Pass 2: send only remaining unfilled field labels to AI.
- * Shows a live progress bar instead of a manual button.
- */
-async function runUnknownSiteLoop() {
+/** Fill the page in view on a site Vita has no rules for. Never advances or submits. */
+async function fillUnknownPage() {
   wfLoopActive = true;
-  log(' Unknown site: starting multi-step fill');
+  log(' Unknown site: filling this page');
   if (typeof vitaClearFillReport === 'function') vitaClearFillReport();
-  const MAX_STEPS = 15;
-  let step = 0;
 
   let docs = { resume: null, coverLetter: null };
   const docsReady = loadDocsForPage().then(d => { docs = d; }).catch(() => {});
@@ -3540,16 +3383,21 @@ async function runUnknownSiteLoop() {
   let loopFilledTotal = 0;
   try { window.VITA_ANALYTICS?.track('fill_start', { site: location.hostname, custom: 0 }); } catch (e) {}
 
-  while (isRunning && step < MAX_STEPS) {
-    step++;
+  await wait(1200);
+  if (isConfirmationPage()) {
+    log(' Confirmation page detected — application complete');
+    await endPageFill({ message: 'This application is already submitted.', t0: loopT0 });
+    return;
+  }
+  if (!pageHasForm()) {
+    await endPageFill({ message: NO_FORM_TEXT, kind: 'warn', t0: loopT0 });
+    return;
+  }
+
+  // One page only. The second attempt is for a page that changed while the AI
+  // was answering, which makes those answers unusable.
+  for (let attempt = 1; attempt <= 2 && isRunning; attempt++) {
     updateActivity();
-    await wait(1200);
-
-    if (isConfirmationPage()) {
-      log(' Confirmation page detected — application complete');
-      break;
-    }
-
     const profile = buildProfileForAI();
     const allFields = enumerateVisibleFields();
     const totalFields = allFields.length;
@@ -3574,7 +3422,7 @@ async function runUnknownSiteLoop() {
       if (saved) {
         customFilled = await applyCustomFormat(saved, document.body, profile);
         if (customFilled > 0) {
-          log(` Custom format "${saved.name}": ${customFilled} fields (step ${step})`);
+          log(` Custom format "${saved.name}": ${customFilled} fields`);
           await incrementFormatUseCount(saved.id);
         }
       }
@@ -3596,11 +3444,10 @@ async function runUnknownSiteLoop() {
       for (const f of scanNow) if (f && f.el) knownIds.add(wfEnsureFieldId(f.el));
       const excludeIds = new Set([...overrideRes.matched, ...overrideRes.skipped]);
       wholeRes = await runWholeFormAI(scanNow, { excludeFieldIds: excludeIds, profile, deferLowConfidence: true });
-      if (wholeRes && wholeRes.stale) {
+      if (wholeRes && wholeRes.stale && attempt < 2) {
         log(' Step changed during whole-form AI call — retrying on the new step');
         WF_SESSION.anchor = '';
         WF_SESSION.sentKeys.clear();
-        step = Math.max(0, step - 1);
         continue;
       }
       if (wholeRes && !wholeRes.error) {
@@ -3608,11 +3455,10 @@ async function runUnknownSiteLoop() {
         filledThisStep += wholeRes.filled || 0;
         const fu = await wfRunWholeFormFollowUps(wholeRes, knownIds, overrideRes, profile);
         filledThisStep += fu.filled || 0;
-        if (fu.stale) {
+        if (fu.stale && attempt < 2) {
           log(' Step changed during follow-up AI call — retrying on the new step');
           WF_SESSION.anchor = '';
           WF_SESSION.sentKeys.clear();
-          step = Math.max(0, step - 1);
           continue;
         }
       } else {
@@ -3630,7 +3476,7 @@ async function runUnknownSiteLoop() {
       await verifyExperienceDescriptions();
       const labelFilled = await runLabelPass();
       filledThisStep += genericFilled + labelFilled;
-      const rest = await fillRemainingWithRescan(`Step ${step}`, { skipAI: wholeErrored });
+      const rest = await fillRemainingWithRescan(location.hostname, { skipAI: wholeErrored });
       filledThisStep += rest.filled || 0;
       if (rest.filled || remainingBeforeAI.length) {
         log(` Pass 2 filled ${rest.filled} more; ${rest.remaining.length} still unfilled`);
@@ -3642,7 +3488,7 @@ async function runUnknownSiteLoop() {
 
     const remainingAfter = collectUnfilledFields();
     if (filledThisStep || remainingAfter.length) {
-      log(` Step ${step}: ${filledThisStep} filled${usedWholeForm ? ' (whole-form AI)' : ''} (${totalFields} total, ${remainingAfter.length} remaining)`);
+      log(` ${filledThisStep} filled${usedWholeForm ? ' (whole-form AI)' : ''} (${totalFields} total, ${remainingAfter.length} remaining)`);
       showFillProgressBar(filledThisStep, remainingAfter.length, Math.max(totalFields, filledThisStep + remainingAfter.length));
     }
 
@@ -3659,53 +3505,13 @@ async function runUnknownSiteLoop() {
     await Promise.race([docsReady, wait(2500)]);
     attachDocsForStep(docs);
 
-    await wait(500);
-    wfMarkCurrentStepObserved();
-
-    const submitBtn = (typeof findGenericSubmitButton === 'function') ? findGenericSubmitButton() : null;
-    const nextBtn = (typeof findGenericNextButton  === 'function') ? findGenericNextButton()  : null;
-
-    if (submitBtn) {
-      // Fill-first policy: user reviews, then decides. Never auto-submit.
-      markFillFinished();
-      const go = await showSubmitReviewBar(window.location.hostname, 'this application form' + lowConfidenceSummary());
-      awaitingReview = false;
-      document.getElementById('vita-fill-progress')?.remove();
-      try {
-        window.VITA_ANALYTICS?.track(go ? 'fill_review_submit' : 'fill_review_manual', { site: window.location.hostname });
-      } catch (e) {}
-      if (go === 'skip') { log(' User clicked Skip — ending loop (form stays filled)'); break; }
-      if (!go) { log(' User chose manual submit — ending loop (form stays filled)'); break; }
-      log(` User confirmed — clicking Submit (step ${step})`);
-      await click(submitBtn);
-      await wait(3000);
-      if (isConfirmationPage()) { log(' Application confirmed'); break; }
-    } else if (nextBtn) {
-      // Unrecognized format: no auto-advance. The user changes pages and clicks
-      // the Next/Continue button themselves; the SPA observer catches in-place
-      // step changes and fills the next step when it appears.
-      log(` Unrecognized format — stopping fill run at step ${step} (no auto-advance). Change pages and click Next yourself.`);
-      break;
-    } else {
-      log(' No Next/Submit found — loop ends at step ' + step);
-      break;
-    }
+    break;
   }
 
-  isRunning = false;
-  userExplicitlyClickedStart = false;
-  awaitingReview = false;
-  wfLoopActive = false;
-  wfMarkCurrentStepObserved();
-  try { await chrome.storage.local.set({ isRunning: false }); } catch (e) {}
-  try {
-    window.VITA_ANALYTICS?.track('fill_complete',
-      { site: location.hostname, custom: 0, fieldsFilled: loopFilledTotal, steps: step, ms: Date.now() - loopT0 });
-  } catch (e) {}
-  document.getElementById('vita-fill-progress')?.remove();
-  try { chrome.runtime.sendMessage({ type: 'botStopped' }); } catch (e) {}
-  try { if (typeof vitaPanel !== 'undefined' && vitaPanel.isOpen()) vitaPanel.done(`Done: ${loopFilledTotal} fields filled. Check anything left blank.`); } catch (e) {}
-  log(' Unknown-site loop complete');
+  await endPageFill({
+    message: `${filledText(loopFilledTotal)}${lowConfidenceSummary()}. ${CHECK_PAGE_TEXT}`,
+    filled: loopFilledTotal, t0: loopT0,
+  });
 }
 
 /** Show or update a floating progress bar showing fill status */
@@ -3813,7 +3619,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           sendResponse({ success: true, running: false, message: 'LinkedIn is not supported' });
           return;
         }
-        continuedRun = !!request.continued;
         const profileKeys = ['firstName', 'middleName', 'preferredName', 'lastName', 'email', 'phone', 'phoneCountryCode',
           'addressLine1', 'addressLine2', 'city', 'county', 'country', 'state', 'zipCode',
           'currentTitle', 'linkedIn', 'github', 'website',
@@ -3881,7 +3686,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         } catch (e) {}
 
         // SECURITY: Set both protection flags
-        awaitingReview = false;
         isRunning = true;
         userExplicitlyClickedStart = true; // CRITICAL: Only set when user clicks Start
         wfResetWholeFormSession();
@@ -3914,15 +3718,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (atsConfig) {
           log(` Detected ATS: ${atsConfig.name} — running ATS filler loop`);
           wfInstallOverrideCapture();
-          runATSFillerLoop(atsConfig);
+          fillPlatformPage(atsConfig);
         } else {
           log(` Unknown site (${hostname}) — running whole-form AI fill`);
           wfInstallOverrideCapture();
           wfInstallStepObserver();
-          runUnknownSiteLoop();
+          fillUnknownPage();
         }
       } else if (request.action === 'status') {
-        sendResponse({ running: isRunning && userExplicitlyClickedStart && !awaitingReview });
+        sendResponse({ running: isRunning && userExplicitlyClickedStart });
       } else if (request.action === 'stop') {
         isRunning = false;
         userExplicitlyClickedStart = false; // Clear security flag

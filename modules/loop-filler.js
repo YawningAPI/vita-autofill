@@ -155,8 +155,7 @@
       for (const box of boxes) {
         const lbl = labelFor(box, root);
         if (/current|still|ongoing|present/i.test(lbl) && !box.checked) {
-          box.click();
-          n++;
+          if (vitaSafeClick(box, 'choice')) n++;
           break;
         }
       }
@@ -183,7 +182,7 @@
         const addBtn = findAddButton(section, kind);
         if (!addBtn) break; // no way to add more rows — stop gracefully
         const before = rowInputs(section).length;
-        addBtn.click();
+        if (!vitaSafeClick(addBtn, 'add-row')) break;
         await wait(600);
         await waitForNewRow(section, before);
         rows = rowsIn(section);
@@ -252,7 +251,7 @@
           const opts = listbox ? [...listbox.querySelectorAll('[role="option"]')].filter(visible) : [];
           const hit = opts.find(o => o.textContent.trim().toLowerCase().includes(String(skill).toLowerCase()))
             || opts.find(o => o.textContent.trim());
-          if (hit) { hit.click(); added++; await wait(400); }
+          if (hit && vitaSafeClick(hit, 'option')) { added++; await wait(400); }
           else break; // search yields nothing — stop hammering this input
         }
         break; // one skills widget per page is the norm

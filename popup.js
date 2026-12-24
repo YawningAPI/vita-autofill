@@ -927,7 +927,7 @@ function detectSupportedSite(url) {
   }
 }
 
-// Injected on Start, in order (keep in sync with background.js).
+// Injected on Start, in order .
 const CONTENT_SCRIPT_FILES = [
   'modules/analytics.js', 'modules/safe-click.js', 'modules/jd-extractor.js', 'modules/resume-scorer.js',
   'modules/local-folder-source.js', 'modules/cover-letter.js', 'modules/custom-formats.js',
@@ -989,7 +989,7 @@ async function handleStart() {
       // Analytics first: content-script ISOLATED world has no access to
       // popup's window.VITA_ANALYTICS — it must exist in-page for track() calls.
       // One file per call: a file that fails (or was injected before) never
-      // stops the rest. Same order as CONTENT_SCRIPT_FILES in background.js.
+      // stops the rest. 
       await vitaInjectAllFrames(tab.id);
       console.log('[OK] Content script injected successfully');
 

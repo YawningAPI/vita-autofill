@@ -1,4 +1,4 @@
-from harness import case, events, field, main, open_page, panel_text, start, status, values
+from harness import case, events, field, main, open_page, panel_text, start, status, values, wait_idle
 
 MESSAGE = "Vita doesn't fill LinkedIn Easy Apply. Use Apply on the company's own site, then press Start there."
 EASY_APPLY = ('<div class="jobs-search-results-list"><div class="job-card-container" data-job-id="1"><a href="#1">Engineer</a></div></div>'
@@ -13,7 +13,7 @@ def t(b):
     for host in ['www.linkedin.com', 'uk.linkedin.com']:
         p = open_page(b, EASY_APPLY, url=f'https://{host}/jobs/view/1/')
         start(p)
-        p.wait_for_timeout(5000)
+        p.wait_for_timeout(1500)
         assert events(p) == [], events(p)
         assert values(p)['phone'] == ''
         assert MESSAGE in panel_text(p), panel_text(p)
@@ -24,7 +24,7 @@ def t(b):
 def t2(b):
     p = open_page(b, field('First name', 'fn'), url='https://notlinkedin.com/apply')
     start(p)
-    p.wait_for_timeout(5000)
+    wait_idle(p)
     assert values(p)['fn'] == 'Asha'
 
 

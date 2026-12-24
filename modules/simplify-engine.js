@@ -159,16 +159,21 @@
     try { if (typeof window.vitaFlashFilled === 'function') window.vitaFlashFilled(el); } catch (e) {}
   }
 
-  async function clickEl(el, o) {
+  async function clickEl(el, o, purpose) {
     if (!el) return false;
+    // A rule step that would advance or submit is the user's to take. Report it
+    // as done so the field the rule just filled isn't counted as failed.
+    if (vitaIsNavigationControl(el)) return true;
     const opts = evOpts(o);
-    if (opts.clickOnly) { el.click ? el.click() : el.dispatchEvent(new MouseEvent('click', opts)); return true; }
-    el.dispatchEvent(new FocusEvent('focus', opts));
-    el.dispatchEvent(new MouseEvent('mousedown', opts));
-    el.dispatchEvent(new MouseEvent('mouseup', opts));
-    el.click ? el.click() : el.dispatchEvent(new MouseEvent('click', opts));
-    if (!opts.noBlur) el.dispatchEvent(new FocusEvent('blur', opts));
-    return true;
+    return vitaSafeClick(el, purpose, { perform: t => {
+      const press = () => (t.click ? t.click() : t.dispatchEvent(new MouseEvent('click', opts)));
+      if (opts.clickOnly) { press(); return; }
+      t.dispatchEvent(new FocusEvent('focus', opts));
+      t.dispatchEvent(new MouseEvent('mousedown', opts));
+      t.dispatchEvent(new MouseEvent('mouseup', opts));
+      press();
+      if (!opts.noBlur) t.dispatchEvent(new FocusEvent('blur', opts));
+    } });
   }
 
   async function typeInto(el, value, o) {
@@ -235,17 +240,19 @@
     if (!(el instanceof HTMLInputElement)) {
       if (!isCheckLike(el)) return false;
       if (want) {
-        el.dispatchEvent(new FocusEvent('focus', opts));
-        el.dispatchEvent(new MouseEvent('click', opts));
-        el.dispatchEvent(new Event('change', opts));
-        el.dispatchEvent(new FocusEvent('blur', opts));
+        return vitaSafeClick(el, 'choice', { perform: t => {
+          t.dispatchEvent(new FocusEvent('focus', opts));
+          t.dispatchEvent(new MouseEvent('click', opts));
+          t.dispatchEvent(new Event('change', opts));
+          t.dispatchEvent(new FocusEvent('blur', opts));
+        } });
       }
       return true;
     }
     if (el.checked === want) return true;
     el.dispatchEvent(new FocusEvent('focus', opts));
-    if (el.type === 'checkbox') el.click();
-    else { el.dispatchEvent(new MouseEvent('click', opts)); el.checked = want; }
+    if (el.type === 'checkbox') vitaSafeClick(el, 'choice');
+    else { vitaSafeClick(el, 'choice', { perform: t => t.dispatchEvent(new MouseEvent('click', opts)) }); el.checked = want; }
     el.dispatchEvent(new CustomEvent('textInput', opts));
     el.dispatchEvent(new InputEvent('input', { ...opts, composed: true }));
     el.dispatchEvent(new Event('change', { ...opts, composed: true }));
@@ -256,6 +263,8 @@
   // ── Page-world bridge (React / jQuery) ────────────────────────────────────
   let bridgeSeq = 0;
   function bridge(method, el, payload) {
+    // The bridge runs in the page's own world, past vitaSafeClick.
+    if (vitaIsNavigationControl(el)) return Promise.resolve({ ok: false, error: 'navigation control' });
     return new Promise(resolve => {
       const id = 'b' + Date.now().toString(36) + (bridgeSeq++);
       el.setAttribute('data-vita-bridge', id);
@@ -280,22 +289,22 @@
     const { el, valueEl } = a;
     if (!el) return false;
     if (el instanceof HTMLSelectElement) return selectIn(el, a.value, a.eventOptions, valueEl);
-    if (el instanceof HTMLButtonElement || el.getAttribute('role') === 'button') return clickEl(el, a.eventOptions);
+    if (el instanceof HTMLButtonElement || el.getAttribute('role') === 'button') return clickEl(el, a.eventOptions, 'choice');
     if (isCheckLike(el) || isCheckLike(valueEl)) return selectCheckboxOrRadio(a);
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       if (a.value === undefined) return 'skip';
       return typeInto(el, a.value, a.eventOptions);
     }
     // Custom widget with an option path (combobox list item etc.).
-    if (valueEl) return clickEl(valueEl, a.eventOptions);
-    return clickEl(el, a.eventOptions);
+    if (valueEl) return clickEl(valueEl, a.eventOptions, 'option');
+    return clickEl(el, a.eventOptions, 'choice');
   }
 
   async function selectCheckboxOrRadio(a) {
     let el = a.el, v = a.value === undefined ? true : a.value;
     if (a.valueEl && isCheckLike(a.valueEl)) { el = a.valueEl; v = true; }
     else if ((a.spec.valuePath || a.spec.valuePathMap) && !isCheckLike(el) && !(el instanceof HTMLInputElement)) {
-      return a.valueEl ? clickEl(a.valueEl, a.eventOptions) : false;
+      return a.valueEl ? clickEl(a.valueEl, a.eventOptions, 'option') : false;
     }
     if (typeof v === 'string') v = v !== '' && v !== 'false';
     return check(el, v, a.eventOptions);
@@ -320,7 +329,7 @@
       return r;
     },
     defaultWithoutBlur,
-    click: a => clickEl(a.valueEl || a.el, a.eventOptions),
+    click: a => clickEl(a.valueEl || a.el, a.eventOptions, a.valueEl ? 'option' : 'choice'),
     selectCheckboxOrRadio,
     selectOption: a => selectIn(a.el, a.value, a.eventOptions, a.valueEl),
     setValue: a => (a.value === undefined ? 'skip' : typeInto(a.el, a.value, a.eventOptions)),
@@ -341,7 +350,7 @@
       if (r.ok) return true;
       return METHODS.default(a); // no React handlers / bridge missing
     },
-    reactClick: async a => ((await bridge('reactClick', a.valueEl || a.el, { eventOptions: a.eventOptions })).ok || clickEl(a.valueEl || a.el, a.eventOptions)),
+    reactClick: async a => ((await bridge('reactClick', a.valueEl || a.el, { eventOptions: a.eventOptions })).ok || clickEl(a.valueEl || a.el, a.eventOptions, a.valueEl ? 'option' : 'choice')),
     reactSetValue: async a => ((await bridge('reactSetValue', a.el, { value: a.value })).ok || defaultWithoutBlur(a)),
     reactDatePickerMonth: a => typeInto(a.el, a.value, a.eventOptions),
     jQuery: async a => ((await bridge('jQuery', a.el, { value: a.value })).ok || METHODS.default(a)),
@@ -361,7 +370,7 @@
               const leaf = n.closest('[data-automation-id="promptLeafNode"]');
               return l && test(l, w) && leaf && leaf.getAttribute('data-automation-checked') !== 'Checked';
             });
-            if (hit) { const t = hit.closest('[data-automation-id="promptLeafNode"]') || hit; try { t.scrollIntoView({ block: 'center' }); } catch (e) {} return clickEl(t, a.eventOptions); }
+            if (hit) { const t = hit.closest('[data-automation-id="promptLeafNode"]') || hit; try { t.scrollIntoView({ block: 'center' }); } catch (e) {} return clickEl(t, a.eventOptions, 'option'); }
           }
         }
         if (box.scrollTop === lastTop) break;
@@ -375,6 +384,7 @@
   };
 
   function dispatchNamed(a) {
+    if (a.event === 'click') return clickEl(a.el, { ...evOpts(a.eventOptions), clickOnly: true }, 'choice');
     const o = evOpts(a.eventOptions);
     const ev = (o.key !== undefined || o.keyCode !== undefined) ? new KeyboardEvent(a.event, o) : new Event(a.event, o);
     a.el.dispatchEvent(ev);
@@ -553,7 +563,7 @@
     let opts = collectListedOptions(found.el);
     if (!opts.length) {
       // Open/focus control WITHOUT typing any search string to reveal listed options
-      try { await clickEl(found.el, { bubbles: true, cancelable: true, noBlur: true }); } catch (e) {}
+      try { await clickEl(found.el, { bubbles: true, cancelable: true, noBlur: true }, 'open-dropdown'); } catch (e) {}
       await sleep(180);
       if (shouldSkip && shouldSkip()) return 'skipped';
       opts = collectListedOptions(found.el);
@@ -570,7 +580,7 @@
         return ok ? true : false;
       }
       try { hit.el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
-      await clickEl(hit.el, spec.eventOptions);
+      await clickEl(hit.el, spec.eventOptions, 'option');
       await sleep(80);
       try {
         found.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
@@ -730,14 +740,14 @@
       };
       // Remove rows beyond what we have, then add rows until this one exists.
       if (group.removeExtraButtonPath) {
-        for (let k = 0; k < 10; k++) { const b = find(group.removeExtraButtonPath); if (!b) break; b.click(); await sleep(interval); }
+        for (let k = 0; k < 10; k++) { const b = find(group.removeExtraButtonPath); if (!b || !vitaSafeClick(b, 'edit-entry')) break; await sleep(interval); }
       }
       const ready = () => (!group.confirmAddedPath || find(group.confirmAddedPath)) && (!group.containerPath || find(group.containerPath));
       const deadline = performance.now() + (group.time || 5000);
       let lastClick = 0;
       while (!ready() && performance.now() < deadline) {
         const add = group.addButtonPath && find(group.addButtonPath);
-        if (add && performance.now() - lastClick > 1500) { add.click(); lastClick = performance.now(); }
+        if (add && performance.now() - lastClick > 1500) { vitaSafeClick(add, 'add-row', { ruleNamed: true }); lastClick = performance.now(); }
         await sleep(interval);
       }
       if (!ready()) { stats.failed.push(`${field} ${i + 1}`); break; }
@@ -750,6 +760,7 @@
   async function runSelectors(selectors, data, ctx, env, stats) {
     for (const [field, specs] of selectors || []) {
       if (env.stopped()) return;
+      if (field === 'begin') continue; // "start apply" steps are the user's
       if (!env.enabled(field, ctx.keyPath)) continue;
       for (let spec of specs) {
         if (typeof spec === 'string') spec = { path: spec };

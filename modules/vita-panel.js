@@ -17,7 +17,6 @@
   let collapsed = false;
   let stopHandler = null;
   let skipHandler = null;
-  let reviewResolve = null;
   let docPickHandler = null;
   const docPickers = {};
   let simplifyObserver = null;
@@ -155,13 +154,11 @@
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (e.target.closest('[data-el="tab"]')) { setCollapsed(false); return; }
     if (act === 'collapse') setCollapsed(true);
-    else if (act === 'close') { if (reviewResolve) finishReview(false); close(); }
+    else if (act === 'close') close();
     else if (act === 'stop') { if (typeof stopHandler === 'function') stopHandler(); }
-    else if (act === 'skip') { if (reviewResolve) finishReview('skip'); else if (typeof skipHandler === 'function') skipHandler(); }
-    else if (act === 'submit') finishReview(true);
+    else if (act === 'skip') { if (typeof skipHandler === 'function') skipHandler(); }
     else if (act === 'change') toggleDocPicker(e.target.closest('[data-kind]').dataset.kind);
     else if (act === 'details') { state.showDetails = !state.showDetails; renderReport(); }
-    else if (act === 'manual') finishReview(false);
   }
 
   function setCollapsed(v) {
@@ -262,20 +259,11 @@
 
   function renderFoot(mode) {
     if (!root) return;
-    if (mode === 'review') {
-      els.foot.innerHTML = `<button class="btn primary" data-act="submit">Submit application</button><button class="btn" data-act="manual">I'll submit</button><button class="btn" data-act="skip" title="Skip this application">Skip</button>`;
-    } else if (mode === 'running') {
+    if (mode === 'running') {
       els.foot.innerHTML = `<button class="btn" data-act="skip" title="Skip current field / step">Skip</button><button class="btn" data-act="stop">Stop</button>`;
     } else {
       els.foot.innerHTML = `<button class="btn" data-act="close">Close</button>`;
     }
-  }
-
-  function finishReview(go) {
-    const r = reviewResolve;
-    reviewResolve = null;
-    renderFoot(go ? 'running' : 'idle');
-    if (r) r(go);
   }
 
   // ── Public API ───────────────────────────────────────────────────────────
@@ -331,19 +319,6 @@
     renderActivity();
   }
 
-  // Review step: resolves true (Submit) / false (user submits). Auto-false
-  // after 5 minutes so a forgotten tab never sits on a pending promise.
-  function review(text) {
-    mount();
-    setCollapsed(false);
-    status(text, 'warn');
-    renderFoot('review');
-    return new Promise(resolve => {
-      reviewResolve = resolve;
-      setTimeout(() => { if (reviewResolve === resolve) finishReview(false); }, 5 * 60 * 1000);
-    });
-  }
-
   function done(text, kind) {
     if (state.kind === 'err' && (kind || 'ok') !== 'err') return; // keep "Stopped" visible
     status(text, kind || 'ok');
@@ -353,5 +328,5 @@
   function onStop(fn) { stopHandler = fn; }
   function onSkip(fn) { skipHandler = fn; }
 
-  window.vitaPanel = { open, close, status, progress, docs, docChoices, onDocPick, report, needs, activity, review, done, onStop, onSkip, isOpen: () => !!host };
+  window.vitaPanel = { open, close, status, progress, docs, docChoices, onDocPick, report, needs, activity, done, onStop, onSkip, isOpen: () => !!host };
 })();

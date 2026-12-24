@@ -23,132 +23,7 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-// ── Continue after the apply link opens a new page ───────────────────────────
-// Injected scripts die when the tab navigates. Job boards like SmartRecruiters
-// open the application form as a new page from the "I'm interested" link, so
-// the content script arms a one-shot continuation before clicking it; when the
-// tab finishes loading the form we re-inject and start again.
-// Keep in sync with the injection list in popup.js handleStart().
-const CONTENT_SCRIPT_FILES = [
-  'modules/analytics.js', 'modules/safe-click.js', 'modules/jd-extractor.js', 'modules/resume-scorer.js',
-  'modules/local-folder-source.js', 'modules/cover-letter.js', 'modules/custom-formats.js',
-  'modules/theme.js', 'modules/cv-picker.js', 'modules/vita-panel.js', 'modules/field-taxonomy.js', 'modules/answer-bank.js',
-  'modules/field-prefs.js', 'modules/ats-patterns.js', 'modules/field-scanner.js', 'modules/site-rules-db.js', 'modules/work-auth.js',
-  'modules/ats-simplify.js', 'modules/site-overrides.js',
-  'modules/simplify-profile.js', 'modules/simplify-engine.js',
-  'modules/site-capture.js', 'modules/loop-filler.js', 'content-simple.js',
-];
-// Runs in the page's own JS world (React/jQuery internals); see page-bridge.js.
-const PAGE_WORLD_FILES = ['modules/page-bridge.js'];
-const CONTINUE_WINDOW_MS = 60 * 1000;
 const simplifyRuleCache = {};
-
-// ── Frame targeting for iframe-embedded application forms ───────────────────
-function vitaProbeFrameFields() {
-  try {
-    const shown = (el) => {
-      if (!el || el.disabled) return false;
-      try {
-        const r = el.getBoundingClientRect();
-        if (!r || (r.width === 0 && r.height === 0)) return false;
-        const cs = getComputedStyle(el);
-        return cs.visibility !== 'hidden' && cs.display !== 'none';
-      } catch (e) { return false; }
-    };
-    const sel = 'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]):not([type="file"]), select, textarea, [role="combobox"]';
-    const seen = new Set();
-    let fields = 0;
-    for (const el of document.querySelectorAll(sel)) {
-      const key = (el.type === 'radio' || el.type === 'checkbox') ? (el.name ? 'g:' + el.name : el) : el;
-      if (seen.has(key)) continue;
-      let vis = shown(el);
-      if (!vis && (el.type === 'radio' || el.type === 'checkbox')) {
-        let l = el.closest('label');
-        if (!l && el.id) { try { l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); } catch (e) {} }
-        vis = !!(l && shown(l));
-      }
-      if (!vis) continue;
-      if (el.tagName === 'INPUT' && el.type !== 'radio' && el.type !== 'checkbox' && el.readOnly) continue;
-      seen.add(key);
-      fields++;
-    }
-    let hasSubmit = false;
-    try {
-      hasSubmit = [...document.querySelectorAll('button, input[type="submit"], [role="button"]')].some(b =>
-        shown(b) && /submit|apply|send|finish|complete/i.test((b.textContent || '') + ' ' + (b.value || '') + ' ' + (b.getAttribute('aria-label') || '')));
-    } catch (e) {}
-    return { fields, hasSubmit, url: location.href, isTop: window === window.top };
-  } catch (e) { return { fields: 0, hasSubmit: false, url: location.href, isTop: false }; }
-}
-
-async function vitaProbeFrames(tabId) {
-  try {
-    const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: vitaProbeFrameFields });
-    return (results || []).map(r => Object.assign({ frameId: r.frameId }, r.result || {}));
-  } catch (e) {
-    try {
-      const results = await chrome.scripting.executeScript({ target: { tabId }, func: vitaProbeFrameFields });
-      return (results || []).map(r => Object.assign({ frameId: r.frameId }, r.result || {}));
-    } catch (e2) { return []; }
-  }
-}
-
-function vitaPickTargetFrame(results) {
-  const list = (results || []).filter(r => r && typeof r.fields === 'number');
-  if (!list.length) return null;
-  const top = list.find(r => r.frameId === 0) || list.find(r => r.isTop) || null;
-  const sorted = list.slice().sort((a, b) =>
-    (b.fields - a.fields) || ((b.hasSubmit ? 1 : 0) - (a.hasSubmit ? 1 : 0)) || ((a.isTop ? 1 : 0) - (b.isTop ? 1 : 0)));
-  const best = sorted[0];
-  if (top && top.fields >= 3 && top.fields >= best.fields) return top;
-  if (!best || best.fields === 0) return top || best || null;
-  return best;
-}
-
-async function vitaPickFrameForTab(tabId) {
-  const target = vitaPickTargetFrame(await vitaProbeFrames(tabId));
-  const frameId = target ? target.frameId : 0;
-  try { await chrome.storage.session.set({ vitaActiveFrame: { tabId, frameId, ts: Date.now() } }); } catch (e) {}
-  return frameId;
-}
-
-chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  if (info.status !== 'complete') return;
-  let pending;
-  try { pending = (await chrome.storage.session.get(['vitaContinue'])).vitaContinue; } catch (e) { return; }
-  if (!pending || pending.tabId !== tabId) return;
-  if (Date.now() - pending.ts > CONTINUE_WINDOW_MS) {
-    await chrome.storage.session.remove(['vitaContinue']);
-    return;
-  }
-  // Only continue on the same site (never follow the run onto another origin).
-  try {
-    if (new URL(tab.url).hostname.split('.').slice(-2).join('.') !== pending.site) return;
-  } catch (e) { return; }
-  await chrome.storage.session.remove(['vitaContinue']);
-  try {
-    for (const file of CONTENT_SCRIPT_FILES) {
-      try {
-        await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: [file] });
-      } catch (e) {
-        await chrome.scripting.executeScript({ target: { tabId }, files: [file] }).catch(() => {});
-      }
-    }
-    try {
-      await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: PAGE_WORLD_FILES, world: 'MAIN' });
-    } catch (e) {
-      await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_WORLD_FILES, world: 'MAIN' }).catch(() => {});
-    }
-    await new Promise(r => setTimeout(r, 1200)); // let the form render
-    const frameId = await vitaPickFrameForTab(tabId);
-    await chrome.tabs.sendMessage(tabId, { action: 'start', continued: true }, { frameId });
-  } catch (e) {
-    // No access to the new page (e.g. activeTab revoked): ask the user to press
-    // Start once more from the popup.
-    chrome.action.setBadgeText({ tabId, text: '▶' }).catch(() => {});
-    chrome.action.setBadgeBackgroundColor({ tabId, color: '#1e40af' }).catch(() => {});
-  }
-});
 
 // ── Message router ────────────────────────────────────────────────────────────
 
@@ -240,15 +115,6 @@ async function handleMessage(message, sender) {
         delete simplifyRuleCache[id];
         return { success: false, error: e.message };
       }
-    }
-
-    case 'armContinue': {
-      const tabId = sender && sender.tab && sender.tab.id;
-      if (tabId == null) return { success: false };
-      let site = '';
-      try { site = new URL(sender.tab.url).hostname.split('.').slice(-2).join('.'); } catch (e) {}
-      await chrome.storage.session.set({ vitaContinue: { tabId, site, ts: Date.now() } });
-      return { success: true };
     }
 
     case 'log': {

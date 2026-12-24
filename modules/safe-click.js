@@ -11,6 +11,7 @@
     'enviar', 'absenden', 'bewerben']);
   const CONTROL_SEL = 'button, a, input, [role="button"]';
   const ANSWER_SEL = 'label, option, input[type="radio"], input[type="checkbox"], [role="option"], [role="radio"], [role="checkbox"]';
+  const FIELD_SEL = 'select, textarea, input:not([type="button"]):not([type="submit"]):not([type="image"]):not([type="reset"])';
   const PICKER_SEL = '[role="combobox"], [aria-haspopup="listbox"]';
 
   // Web-component buttons keep the real <button> in a shadow root.
@@ -51,7 +52,7 @@
     const control = target.closest(CONTROL_SEL) || target;
     if (submits(control) || leavesPage(control)) return true;
     // Answers and pickers carry the question's own words ("Continue", "Apply").
-    if (target.closest(ANSWER_SEL) || control.matches(PICKER_SEL)) return false;
+    if (target.closest(ANSWER_SEL) || control.matches(`${PICKER_SEL}, ${FIELD_SEL}`)) return false;
     return isButtonLike(control) && readsAsNavigation(control);
   }
 
@@ -60,7 +61,7 @@
     if (leavesPage(control)) return false;
     if (submits(control)) return ruleNamed && purpose === 'add-row' && !readsAsNavigation(control);
     if (vitaIsNavigationControl(el)) return false;
-    const answers = purpose === 'option' || purpose === 'choice' || target.closest(ANSWER_SEL) || control.matches(PICKER_SEL);
+    const answers = purpose === 'option' || target.closest(ANSWER_SEL) || control.matches(`${PICKER_SEL}, ${FIELD_SEL}`);
     return answers || !readsAsNavigation(control);
   }
 
