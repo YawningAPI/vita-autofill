@@ -149,7 +149,11 @@ def panel_text(page):
 
 def wait_idle(page, timeout=30000):
     """Wait until Vita stops reporting that it is running."""
-    page.wait_for_function("async () => !(await __send({action: 'status'})).running", timeout=timeout)
+    for _ in range(timeout // 100):
+        if not status(page)['running']:
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError('Vita is still running')
 
 
 CASES = []

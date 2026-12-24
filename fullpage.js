@@ -110,8 +110,8 @@ const PROFILE_FIELDS = ['workRegion', 'firstName', 'lastName', 'email', 'phone',
   'addressLine1', 'addressLine2', 'city', 'county', 'country', 'state', 'zipCode', 'currentTitle', 'linkedIn', 'github',
   'website', 'yearsOfExperience', 'expectedSalary', 'referralSource', 'visaType', 'visaTypeOther', 'visaSponsorship',
   'legallyAuthorized', 'willingToRelocate', 'driversLicense'];
-const SETTING_FIELDS = ['blacklistKeywords', 'maxYearsRequired', 'fillPace'];
-const SETTING_CHECKS = ['autoNextPage'];
+const SETTING_FIELDS = ['fillPace'];
+const SETTING_CHECKS = [];
 
 // Visa types per region. 'other' always offered; its free-text box appears
 // when selected, or whenever the region itself is Other / unset.
@@ -254,9 +254,9 @@ function fpFlashSaved(msg, isErr) {
 
 async function loadProfileSettings() {
   const defaults = {
-    phoneCountryCode: '+1', yearsOfExperience: '2', maxYearsRequired: '3',
+    phoneCountryCode: '+1', yearsOfExperience: '2',
     visaSponsorship: 'no', legallyAuthorized: 'yes', willingToRelocate: 'yes',
-    driversLicense: 'yes', autoNextPage: true, fillPace: 'natural'
+    driversLicense: 'yes', fillPace: 'natural'
   };
   const localStore = await chrome.storage.local.get([
     ...PROFILE_FIELDS, ...SETTING_FIELDS, ...SETTING_CHECKS, 'vitaPreprodProfileBackup'

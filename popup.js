@@ -225,7 +225,7 @@ async function updateStartButtonForSite() {
     const site = detectSupportedSite(tab.url);
     const label = document.getElementById('run-btn-label');
     if (site.type === 'linkedin') {
-      runBtn.dataset.tip = 'Start bot — LinkedIn auto-apply';
+      runBtn.dataset.tip = 'LinkedIn Easy Apply is not supported. Apply on the company site.';
     } else if (site.type === 'ats') {
       const name = site.atsName || 'ATS';
       runBtn.dataset.tip = `Autofill this ${name} form`;
@@ -727,7 +727,7 @@ async function loadConfig() {
     'firstName', 'lastName', 'email', 'phone', 'phoneCountryCode',
     'city', 'country', 'state', 'zipCode',
     'currentTitle', 'linkedIn', 'github', 'website',
-    'yearsOfExperience', 'maxYearsRequired', 'blacklistKeywords', 'autoNextPage', 'expectedSalary',
+    'yearsOfExperience', 'expectedSalary',
     'visaSponsorship', 'legallyAuthorized', 'willingToRelocate', 'driversLicense', 'vitaPreprodProfileBackup'
   ];
   const syncStore = await chrome.storage.sync.get(keys);
@@ -751,10 +751,7 @@ async function loadConfig() {
   setVal('github', config.github || '');
   setVal('website', config.website || '');
   setVal('yearsOfExperience', config.yearsOfExperience || '2');
-  setVal('maxYearsRequired', config.maxYearsRequired || '3');
   setVal('expectedSalary', config.expectedSalary || '');
-  setVal('blacklistKeywords', config.blacklistKeywords || '');
-  setChk('autoNextPage', config.autoNextPage !== false);
 
   setVal('visaSponsorship', config.visaSponsorship || 'no');
   setVal('legallyAuthorized', config.legallyAuthorized || 'yes');
@@ -804,10 +801,7 @@ async function saveConfig() {
     github: getValue('github'),
     website: getValue('website'),
     yearsOfExperience: getValue('yearsOfExperience'),
-    maxYearsRequired: getValue('maxYearsRequired'),
     expectedSalary: getValue('expectedSalary'),
-    blacklistKeywords: getValue('blacklistKeywords'),
-    autoNextPage: getChecked('autoNextPage'),
     visaSponsorship: getValue('visaSponsorship'),
     legallyAuthorized: getValue('legallyAuthorized'),
     willingToRelocate: getValue('willingToRelocate'),
@@ -833,7 +827,7 @@ function setupAutoSave() {
     'firstName', 'lastName', 'email', 'phone', 'phoneCountryCode',
     'city', 'country', 'state', 'zipCode',
     'currentTitle', 'linkedIn', 'github', 'website',
-    'yearsOfExperience', 'maxYearsRequired', 'expectedSalary', 'blacklistKeywords',
+    'yearsOfExperience', 'expectedSalary',
     'visaSponsorship', 'legallyAuthorized', 'willingToRelocate', 'driversLicense'
   ];
 
@@ -848,11 +842,6 @@ function setupAutoSave() {
         }, 500);
       });
     }
-  });
-
-  // For checkboxes, save immediately
-  ['autoNextPage'].forEach(id => {
-    document.getElementById(id)?.addEventListener('change', saveConfig);
   });
 
   // When AI enabled toggled, refresh score item visibility
@@ -973,7 +962,7 @@ async function handleStart() {
     } else if (site.type === 'unknown') {
       showToast('Unknown site — AI will detect and fill fields (custom format saved after first run)', 'info', 5000);
     } else {
-      showToast('Navigate to a LinkedIn jobs page or a job application form first.', 'warning', 6000);
+      showToast('Open a job application form first.', 'warning', 6000);
       return;
     }
 
@@ -1027,9 +1016,9 @@ async function handleStart() {
 
     if (response && response.success) {
       console.log('Bot started successfully:', response.message);
-      isRunning = true;
+      isRunning = response.running !== false;
       updateButtons();
-      updateStatusDisplay('Running', true);
+      updateStatusDisplay(isRunning ? 'Running' : 'Stopped', isRunning);
     }
 
     await new Promise(resolve => setTimeout(resolve, 300));

@@ -1,6 +1,6 @@
 # Vita
 
-**The #1 AI-powered Chrome extension for automated job applications.** Auto-apply on LinkedIn Easy Apply + one-click autofill on Indeed, Glassdoor, WTTJ & any job site — with AI Resume Generation, Cover Letters, ATS Scoring & a full tracking Dashboard.
+**AI-powered Chrome extension for filling job applications.** One-click autofill on Indeed, Glassdoor, WTTJ & most job sites — with AI Resume Generation, Cover Letters, ATS Scoring & a full tracking Dashboard.
 
 <div align="center">
 
@@ -12,7 +12,7 @@
 
 </div>
 
-> ** This GitHub repository contains the open-source core of Vita (auto-apply + autofill engine). For the full experience including AI Resume Generator, AI Cover Letters, ATS Score Checker, Dashboard & Analytics, install from the [Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk) and create a free account at [vita.com](https://www.vita.com).**
+> ** This GitHub repository contains the open-source core of Vita (the autofill engine). For the full experience including AI Resume Generator, AI Cover Letters, ATS Score Checker, Dashboard & Analytics, install from the [Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk) and create a free account at [vita.com](https://www.vita.com).**
 
 ---
 
@@ -32,8 +32,8 @@
 
 | Without Vita | With Vita |
 |---------------------|-------------------|
-| 3-4 hours/day filling forms | **5 minutes** — set it and go |
-| 5-10 applications/day | **50+ applications/day** |
+| 3-4 hours/day filling forms | **One click per page**, then you check it |
+| 5-10 applications/day | **Far less typing per application** |
 | Same resume for every job | **AI-tailored resume per job** |
 | No cover letters (too tedious) | **AI cover letter in 1 click** |
 | Forget where you applied | **Full dashboard with analytics** |
@@ -43,17 +43,16 @@
 
 ## Full Feature Suite
 
-### 1. Multi-Platform Auto-Apply
+### 1. Single-Page Autofill
 
-One-click automation across 5+ job platforms with human-like behavior:
+Vita fills the page you are on, then stops. **You check it and click Next or Submit yourself.** Vita never clicks Apply, Next or Submit, so a job is never applied to by mistake. LinkedIn Easy Apply is not supported.
 
 | Platform | What Vita Does |
 |----------|----------------------|
-| **LinkedIn** | Easy Apply automation — fills every field, clicks Submit |
-| **Indeed** | SmartApply multi-step form navigation |
-| **Glassdoor** | One-click application submission |
+| **Indeed** | Fills each step of the form |
+| **Glassdoor** | Form filling |
 | **WTTJ** | Full form completion |
-| **Monster** | Automated form filling & submission |
+| **Monster** | Form filling |
 | **Any site** | Universal Autofill for any job application form |
 
 ### 2. AI Resume Generator (NEW)
@@ -103,8 +102,6 @@ Track every application in one place at [vita.com/dashboard](https://www.vita.co
 - Human-like behavior with random delays (avoids detection)
 - Multi-selector detection (XPath + CSS) for robust element finding
 - Auto-retry on failed actions
-- Stuck detection with auto-recovery
-- Session persistence — resume where you left off
 
 ---
 
@@ -134,9 +131,9 @@ Track every application in one place at [vita.com/dashboard](https://www.vita.co
 ```
 Install extension → Fill your profile once
         ↓
-Open LinkedIn/Indeed/etc → Click "Start" in the popup
+Open an application form → Click "Start" in the popup
         ↓
-Vita auto-fills & submits applications
+Vita fills the page → you check it and click Next or Submit
         ↓
 AI generates tailored resume + cover letter per job
         ↓
