@@ -2933,6 +2933,7 @@ async function fillPlatformPage(atsConfig, runId) {
         },
         state: engineState,
         pace: config.fillPace || 'natural',
+        refuses: el => vitaRefusesField(el, profile),
         phoneFor: (el) => (typeof pickPhoneFormat === 'function' ? pickPhoneFormat(el, profile) : ''),
       });
       engineFilled = res.filled.length;
@@ -3730,6 +3731,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (Array.isArray(localCfg.answerBank) && (!Array.isArray(syncCfg.answerBank) || localCfg.answerBank.length >= syncCfg.answerBank.length)) {
           config.answerBank = localCfg.answerBank;
         }
+        config.answerBank = vitaWithholdPresets(config.answerBank);
 
         // Field-by-field prefs: switched-off fields are blanked at the source.
         if (typeof loadFieldPrefs === 'function') {

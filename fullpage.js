@@ -1260,6 +1260,9 @@ function abCard(q) {
   } else {
     control = `<input type="text" class="fp-input" data-ab-text="${id}" value="${escapeHtml(q.answer || '')}" placeholder="Your answer…" style="max-width:320px;">`;
   }
+  if (q.previousAnswer && !q.answer) {
+    control += `<small data-ab-previous>Earlier versions filled in “${escapeHtml(/^(yes|no)$/i.test(q.previousAnswer) ? q.previousAnswer[0].toUpperCase() + q.previousAnswer.slice(1) : q.previousAnswer)}” for you. Choose your answer to use it.</small>`;
+  }
   return `<div class="fp-table-wrap" style="margin-bottom:8px;padding:10px 12px;" data-ab-card="${id}">
     <div style="font-size:13px;font-weight:600;margin-bottom:2px;">${escapeHtml(q.question)}</div>
     <div style="font-size:11px;color:#64748b;margin-bottom:8px;">${escapeHtml(cat)}${escapeHtml(origin)}${needsReview}${regionChip}</div>

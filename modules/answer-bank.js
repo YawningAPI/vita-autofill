@@ -126,7 +126,7 @@
   // Only curated-origin, non-EEO entries whose answer still equals the old
   // pre-selected default are reset. Fill behavior is unchanged (Profile
   // fallback chain yields the same values); items just re-enter review.
-  const BANK_VERSION = 2;
+  const BANK_VERSION = 3;
   const OLD_DEFAULTS = {
     legally_authorized: 'yes', sponsorship_now: 'no', sponsorship_future: 'no',
     willing_relocate: 'yes', remote_only: 'no', open_to_hybrid: 'yes',
@@ -141,10 +141,12 @@
     try {
       const { answerBankVersion = 1 } = await chrome.storage.sync.get(['answerBankVersion']);
       if (answerBankVersion >= BANK_VERSION) return false;
-      const bank = await getAnswerBank();
+      let bank = await getAnswerBank();
       if (bank) {
-        let touched = false;
-        for (const item of bank) {
+        const kept = typeof vitaWithholdPresets === 'function' ? vitaWithholdPresets(bank) : bank;
+        let touched = kept.some((q, i) => q !== bank[i]);
+        bank = kept;
+        for (const item of answerBankVersion < 2 ? bank : []) {
           if ((item.origin || 'curated') !== 'curated' || item.eeo) continue;
           if (item.id in OLD_DEFAULTS && item.answer === OLD_DEFAULTS[item.id]) {
             item.answer = ''; item.status = 'needs_review'; item.updatedAt = Date.now();

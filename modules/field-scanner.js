@@ -406,12 +406,12 @@
     { key: 'github', re: /git\s*hub/i },
     { key: 'website', re: /^((personal\s+)?(website|web\s*site|portfolio|homepage|blog)(\s+(url|link|address))?|(personal|portfolio|other)\s+(url|link|site)|url)$/i },
     { key: 'addressLine2', re: /^(address\s*(line)?\s*2|apt|apartment|suite|unit|flat)(\b.*)?$/i, maxWords: 6 },
-    { key: 'addressLine1', re: /^((street|home|mailing|postal|residential)\s+)?address(\s*(line)?\s*1)?$|^street(\s+address)?$/i, neg: /e-?mail|web|ip\b|url/i },
-    { key: 'city', re: /^((current\s+)?(city|town)(\s*(\/|or|,)\s*(town|state|country|region))?|locality|city\s+of\s+residence|current\s+location|location)$/i, neg: /preferred|desired|work\s+location|job\s+location|willing/i },
+    { key: 'addressLine1', re: /^((your|current)\s+)*((street|home|mailing|postal|residential)\s+)?address(\s*(line)?\s*1)?$|^street(\s+address)?$/i, neg: /e-?mail|web|ip\b|url/i },
+    { key: 'city', re: /^(((your|current)\s+)*(city|town)(\s*(\/|or|,)\s*(city|town|state|country|region))?|location\s*\(\s*(city|town)\s*\)|locality|city\s+of\s+residence|current\s+location|location)$/i, neg: /preferred|desired|work\s+location|job\s+location|willing/i },
     { key: 'county', re: /^county$/i, transform: 'county' },
     { key: 'state', re: /^((state|province|region|county|territory)(\s*(\/|,|or|and)\s*(state|province|region|county|territory))*)$/i, transform: 'stateOrCounty' },
     { key: 'zipCode', re: /^(zip|zip\s*code|postal\s*code|post\s*code|postcode|zip\s*\/\s*postal\s*code|(postal|post\s*code|postcode)\s*\/\s*zip(\s*code)?|zip\s*\/\s*(postal|post\s*code|postcode)|zip\s*or\s*postal\s*code|eircode|pin\s*code)$/i },
-    { key: 'country', re: /^(country(\s+of\s+residence)?|current\s+country|country\s*\/\s*region|nation)$/i, neg: /code|phone|citizenship|birth/i },
+    { key: 'country', re: /^((which|what)\s+country\s+(do|are)\s+you\s+(currently\s+)?(live|living|reside|residing|based|located)(\s+in)?\s*\??|country\s+(where\s+)?you\s+(currently\s+)?(live|reside)(\s+in)?|country(\s+of\s+residence)?|current\s+country|country\s*\/\s*region|nation)$/i, neg: /code|phone|citizenship|birth/i },
     { key: 'currentTitle', re: /^(current\s+(job\s+)?title|(current\s+)?job\s+title|current\s+(position|role)|title|your\s+title|most\s+recent\s+(job\s+)?title)$/i, neg: /applied|applying|desired|interested|prefix|salutation/i },
     { key: 'currentCompany', re: /^(current\s+(company|employer|organi[sz]ation)|(most\s+recent\s+)?employer|company(\s+name)?)$/i, neg: /referr|previous|former/i },
     { key: 'yearsOfExperience', re: /^((total\s+)?years\s+of\s+(professional\s+|relevant\s+|work\s+)?experience|experience\s*\(years\)|how\s+many\s+years\s+of\s+(professional\s+|relevant\s+|work\s+)?experience(\s+do\s+you\s+have)?\??)$/i },
@@ -525,6 +525,8 @@
     if ((field.type === 'text' || field.type === 'textarea') && typeof isRightToWorkTextQuestion === 'function' && isRightToWorkTextQuestion(label)) {
       return { kind: 'rtw' };
     }
+    if (/^where\s+are\s+you\s+(currently\s+)?(based|located|living)$/i.test(bare) && vitaIsCountryList(listed)) return { kind: 'profile', key: 'country' };
+    if (vitaIsAdverseQuestion(label)) return { kind: 'refused' }; // only the user can say
     const standard = field.type === 'checkbox-group' ? '' : vitaStandardQuestion(field.statement || label);
     if (standard) return { kind: 'standard', id: standard };
     if (isOpenQuestion(label)) return { kind: 'custom' };
@@ -567,7 +569,7 @@
     for (const q of bank || []) {
       if (!q || !q.answer || !String(q.answer).trim() || q.eeo || q.category === 'eeo') continue;
       const b = tokens(q.question);
-      if (!b.size || !sameQuestion(a, b)) continue;
+      if (!b.size || !sameQuestion(a, b) || [...vitaCountriesIn(q.question)].sort().join() !== [...vitaCountriesIn(label)].sort().join()) continue;
       let shared = 0;
       a.forEach(w => { if (b.has(w)) shared++; });
       if (shared < Math.min(2, a.size)) continue;
@@ -638,10 +640,10 @@
     if (cls.kind === 'place') return vitaPlaceText(PLACE_KINDS[cls.key], placeProfile(cls.key, p), field.label);
     if (cls.kind === 'phoneCode') { const cc = vitaPhoneParts(p).cc; return cc ? `+${cc}` : ''; }
     if (cls.kind === 'yesno') {
-      const a = resolveYesNoAnswer(cls.qtype, p) || '';
+      const a = resolveYesNoAnswer(cls.qtype, p, field.label) || '';
       return a && /^(text|textarea)$/.test(field.type) ? a[0].toUpperCase() + a.slice(1) : a;
     }
-    if (cls.kind === 'rtw') return p.rightToWorkText || '';
+    if (cls.kind === 'rtw') return vitaLegalCountryMismatch(field.label, p) ? '' : p.rightToWorkText || '';
     if (cls.kind === 'standard') {
       const a = savedAnswer(cls.id, bank);
       return /^(text|textarea|number|date|month|week)$/.test(field.type) ? vitaStandardText(cls.id, a, field.el, field.label) : a;
@@ -652,7 +654,7 @@
   /** A fact only the user can give, and they haven't: never sent to the AI. */
   function isUnansweredFact(field, profile, bank) {
     const cls = classifyField(field);
-    if (!['place', 'yesno', 'standard', 'rtw'].includes(cls.kind)) return false;
+    if (!['place', 'yesno', 'standard', 'rtw', 'refused'].includes(cls.kind)) return false;
     return !answerFor(cls, field, profile, bank) && !matchBankAnswer(field.label, bank);
   }
 
@@ -830,7 +832,7 @@
       case 'addressLine1': return p.addressLine1 || '';
       case 'city': {
         // "Location" text fields usually want "City, Country".
-        if (/location/i.test(field.label || '') && field.type === 'text' && p.city && p.country) return `${p.city}, ${p.country}`;
+        if (/location(?!\s*\(\s*(city|town))/i.test(field.label || '') && field.type === 'text' && p.city && p.country) return `${p.city}, ${p.country}`;
         return p.city || '';
       }
       default: return p[cls.key] !== undefined && p[cls.key] !== null ? String(p[cls.key]) : '';

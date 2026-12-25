@@ -899,7 +899,7 @@ function _matchOptionElement(optEls, { value, label, profile, isEEO, pick }) {
     if (isYesNo) {
       let yn = null;
       const qType = detectQuestionType(label);
-      if (qType) yn = resolveYesNoAnswer(qType, profile);
+      if (qType) yn = resolveYesNoAnswer(qType, profile, label);
       if (!yn) {
         if (/require.*sponsor|need.*sponsor|support.*visa|sponsorship/i.test(label)) {
           yn = String(profile.visaSponsorship || '').toLowerCase();
@@ -1064,7 +1064,7 @@ function _fillYesNoGeneric(profile) {
     const qSection = (typeof vitaSectionFor === 'function' ? vitaSectionFor(sel) : '') || '';
     if (typeof vitaIsThirdPartyContext === 'function' && vitaIsThirdPartyContext(qLabel, qSection)) return;
     const qType = detectQuestionType(qLabel);
-    const answer = qType ? resolveYesNoAnswer(qType, profile) : null;
+    const answer = qType ? resolveYesNoAnswer(qType, profile, qLabel) : null;
     if (!answer) return;
     const match = [...sel.options].find(o => matchYesNoOption(o.text, answer));
     if (match && vitaRun.mayWrite(sel)) { sel.value = match.value; sel.dispatchEvent(new Event('change', { bubbles: true })); filled++; }
@@ -1093,6 +1093,7 @@ function isConfirmationPage() {
  */
 function detectQuestionType(text) {
   const q = text.toLowerCase().trim();
+  if (vitaIsAdverseQuestion(q)) return null;
 
   // "Authorized to work without sponsorship?" needs both facts.
   if (/authori[sz]|eligible|right\s+to\s+work|permitted/.test(q) && /without\s+(\w+\s+){0,4}sponsor/.test(q)) return 'authorizedNoSponsor';
@@ -1131,7 +1132,7 @@ function detectQuestionType(text) {
   }
 
   // Relocation
-  if (q.match(/\brelocat|\bwilling\s*(?:to\s*)?(?:move|relocat)|open\s*to\s*(?:re)?locat|move\s*(?:to|for)\s*(?:the\s*)?(?:position|role|job)|commut/)) {
+  if (q.match(/\brelocat|\bwilling\s*(?:to\s*)?(?:move|relocat)|open\s*to\s*(?:re)?locat|move\s*(?:to|for)\s*(?:the\s*)?(?:position|role|job)/) && !/assistance|support|package|allowance|expenses|\brequire/.test(q)) {
     return 'willingToRelocate';
   }
 
@@ -1197,7 +1198,8 @@ function hasCaptchaChallenge() {
 /**
  * Given a question type and user profile, return 'yes' or 'no'.
  */
-function resolveYesNoAnswer(questionType, profile) {
+function resolveYesNoAnswer(questionType, profile, label) {
+  if (label && vitaLegalCountryMismatch(label, profile)) return null;
   if (typeof vitaIsQuestionTypeEnabled === 'function' && !vitaIsQuestionTypeEnabled(questionType)) return null;
   // A fact the user hasn't given has no answer: never a default.
   const p = profile || {};
@@ -1391,6 +1393,11 @@ function fillXPathElement(el, value, mapping, profile) {
 }
 
 // Static XPath field pass. Returns number of fields filled.
+/** Site rules name a field; its own label can still ask something else. */
+function vitaRefusesField(el, profile) {
+  return vitaLegalCountryMismatch(el, profile) || vitaIsAdverseQuestion(getGenericLabelText(el));
+}
+
 function fillStaticXPathFields(atsConfig, profile, coverLetter) {
   let filled = 0;
   for (const mapping of (atsConfig.fields || [])) {
@@ -1411,6 +1418,7 @@ function fillStaticXPathFields(atsConfig, profile, coverLetter) {
         }
       } else {
         const el = evaluateXPath(xp);
+        if (el && vitaRefusesField(el, profile)) break;
         if (el && fillXPathElement(el, value, mapping, profile)) { filled++; done = true; }
       }
       if (done) break;
@@ -1519,7 +1527,7 @@ function fillATSForm(atsConfig, profile, coverLetter) {
       (sel.closest('label') || {}).textContent || ''
     );
     const qType = detectQuestionType(labelText);
-    let answer = qType ? resolveYesNoAnswer(qType, profile) : null;
+    let answer = qType ? resolveYesNoAnswer(qType, profile, labelText) : null;
     if (answer) {
       const opts = [...sel.options];
       const match = opts.find(o => matchYesNoOption(o.text, answer));
@@ -1611,7 +1619,7 @@ function fillRadioGroupsByName(container, profile) {
     };
 
     const qType = detectQuestionType(questionText);
-    const answer = qType ? resolveYesNoAnswer(qType, profile) : null;
+    const answer = qType ? resolveYesNoAnswer(qType, profile, questionText) : null;
 
     if (answer) {
       for (const r of radios) {
@@ -1888,6 +1896,7 @@ function fillElement(el, value) {
     vitaIsPhoneField,
     vitaDialCodeFor,
     vitaOwnDialCode,
+    vitaRefusesField,
     vitaCountryIso,
     findPhoneCountryControl,
     vitaSetPhoneCountryControl,

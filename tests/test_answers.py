@@ -63,7 +63,7 @@ def t7(b):
 @case('standard yes/no answers cover select, radio, text and checkbox')
 def t8(b):
     box = lambda i, t: f'<div><label><input type="checkbox" id="{i}"> {t}</label></div>'
-    html = (select('Have you previously worked for Acme?', 'a', YN) + radios('Are you at least 18 years of age?', 'r', YN) + field('Are you willing to travel?', 't')
+    html = (select('Have you previously worked for Testco?', 'a', YN) + radios('Are you at least 18 years of age?', 'r', YN) + field('Are you willing to travel?', 't')
             + box('o', 'I am over 18 years of age') + box('m', 'Send me marketing emails') + select('Are you under 18?', 'u', YN))
     _, got = fill(b, html, **bank(worked_for_company='no', over_18='yes', willing_travel='yes'))
     assert (got['a'], got['r0'], got['r1'], got['t'], got['o'], got['m'], got['u']) == ('No', True, False, 'Yes', True, False, ''), got

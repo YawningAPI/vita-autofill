@@ -32,4 +32,4 @@ decides what a field asks for. Every option matcher asks `facts.js` first and ne
 - [x] **4. No default legal answers** — `buildProfileForAI`, `resolveYesNoAnswer`, `work-auth.js`, value maps, presets. Test: `test_answers.py`.
 - [x] **5. Questions page** — dropdowns with "Not set" and "Other", nationality and country lists, phone note. Test: `test_questions_page.py`.
 - [x] **6. One job per row** — a row added for the second job gets the second job. Test: `test_job_rows.py`.
-- [ ] **7. Real extension check, one independent review, one fix pass.**
+- [x] **7. Real extension check, one independent review, one fix pass.**

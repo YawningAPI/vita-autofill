@@ -379,7 +379,7 @@ Northern Ireland|Northern Ireland|County Antrim,County Armagh,County Down,County
   // ── Standard questions ────────────────────────────────────────────────────
   const STANDARD = [
     ['notice_period', /\bnotice\s+period\b|\bhow\s+much\s+notice\b|\blength\s+of\s+(your\s+)?notice\b|\bperiod\s+of\s+notice\b/i],
-    ['over_18', /\b(over|at\s+least|above)\s+(the\s+age\s+of\s+)?(18|eighteen)\b|\b(18|eighteen)\s+(years?\s*(old|of\s+age)?\s*)?(or|and)\s+(over|older|above)\b|\blegal\s+working\s+age\b/i],
+    ['over_18', /\b(over|at\s+least|above)\s+(the\s+age\s+of\s+)?(18|eighteen)\b(?!\s*\+?\s*(months?|hours?|weeks?|days?|years?\s+(of\s+)?(?!of\b|old\b|age\b)\w+))|\b(18|eighteen)\s+(years?\s*(old|of\s+age)?\s*)?(or|and)\s+(over|older|above)\b|\blegal\s+working\s+age\b/i],
     ['worked_for_company', /\b(have|did|do|are|were)\s+you\b.*\b(ever|previously|before|formerly|former|currently\s+or\s+previously)\b.*\b(work(ed)?|employ(ed|ee|ment)?)\b|\bhave\s+you\s+(ever\s+)?(worked|been\s+employed)\b.*\b(for|at|by|with)\b.*\bbefore\b|\bpreviously\s+(worked|employed)\s+(for|at|by|with)\b/i],
     ['willing_travel', /\b(willing|able|happy|prepared)\s+to\s+travel\b/i],
     ['background_check', /\bbackground\s+(check|screening)\b|\bdrug\s+(test|screen)/i],
@@ -388,13 +388,91 @@ Northern Ireland|Northern Ireland|County Antrim,County Armagh,County Down,County
     ['overtime', /\b(willing|able|happy|prepared)\s+to\s+work\s+(overtime|shifts|weekends)\b/i],
     ['start_availability', /\bwhen\s+(can|could|are)\s+you\b.*\bstart\b|\bearliest\s+(possible\s+)?start\b|\bavailab(le|ility)\s+to\s+start\b/i],
   ];
+  // The standard answer is about being willing or eligible. "Has your licence
+  // ever been revoked?" is about the same thing and needs the opposite answer.
+  const TOPIC = /licen[cs]e|background\s+(check|screening)|drug\s+(test|screen)|\bvisa\b|permit|sponsor|authori[sz]|right\s+to\s+(work|live)|eligible|relocat|clearance|\b(18|eighteen)\b|non-?\s?compete/i;
+  const ADVERSE = /\b(revoked|refused|suspended|failed|denied|rejected|disqualified|cancelled|withdrawn|breached|violated|unable|cannot|unwilling)\b|\bcan['’]?t\b|\bnot\s+(able|willing|authori[sz]ed|eligible|permitted)\b|\b(have|has|had)\b.*\bever\b|\bunder\s+(the\s+age\s+of\s+)?(18|eighteen)\b/i;
+  const vitaIsAdverseQuestion = label => TOPIC.test(label || '') && ADVERSE.test(label || '');
+
+  /** Is "worked for …" about the employer whose form this is? */
+  function namesThisEmployer(t) {
+    if (/\b(for|at|by|with|of)\s+(us\b|our\b|(this|the)\s+(company|organi[sz]ation|employer|firm|business|group)\b)|\bworked\s+here\b/i.test(t)) return true;
+    const m = t.match(/\b(?:for|at|by|of)\s+(?!an?\b|any\b)([^?,(]+)/i);
+    if (!m) return /\b(current|former|previous)\s+employee\b/i.test(t);
+    const words = v => String(v).toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    const word = words(m[1]).find(w => w.length >= 3 && w !== 'the');
+    const site = document.querySelector('meta[property="og:site_name"]');
+    return !!word && words(`${location.href} ${document.title} ${site ? site.content : ''}`).includes(word);
+  }
+
+  const EXTRA = {
+    worked_for_company: namesThisEmployer,
+    background_check: t => !/\b(have|has|did)\s+you\b/i.test(t),
+    noncompete: t => !/\b(willing|agree|prepared|happy|able|sign)\b/i.test(t),
+  };
+
+  const UK_NAMES = /\bU\.?K\b\.?|\b(United Kingdom|Great Britain|Britain|England|Scotland|Wales|Northern Ireland)\b/gi;
+  const US_NAMES = /\bU\.S\.(A\.)?|\bUSA?\b|\b[Uu]nited [Ss]tates( of America)?\b/g; // case matters: "join us"
+  /** ISO codes of the countries a question names; 'EU' for the bloc. */
+  function vitaCountriesIn(text) {
+    const out = new Set();
+    let t = String(text || '');
+    t = t.replace(UK_NAMES, () => { out.add('GB'); return ' | '; }).replace(US_NAMES, () => { out.add('US'); return ' | '; })
+      .replace(/\bEU\b|\bEEA\b|\bEuropean (Union|Economic Area)\b/g, () => { out.add('EU'); return ' | '; });
+    const words = t.split(/[^\p{L}'|-]+/u).filter(Boolean);
+    for (let i = 0; i < words.length; i++) {
+      for (let n = 4; n > 0; n--) {
+        const phrase = words.slice(i, i + n).join(' ');
+        const c = phrase.length > 3 && /^\p{Lu}/u.test(phrase) && vitaCountry(phrase);
+        if (c) { out.add(c.country.iso); i += n - 1; break; }
+      }
+    }
+    return out;
+  }
+
+  /** A work-permission question (text or its field) about a country the user's status doesn't cover. */
+  function vitaLegalCountryMismatch(target, profile) {
+    let text = target;
+    if (target && target.nodeType === 1) {
+      const box = target.closest('fieldset, [role="radiogroup"], [role="group"]');
+      const head = box && box.querySelector('legend, label, [class*="label"]');
+      text = `${getGenericLabelText(target) || ''} ${head ? head.textContent.slice(0, 300) : ''}`;
+    }
+    text = String(text || '');
+    if (!/visa|sponsor|authori[sz]|right\s+to\s+(work|live)|eligible|permit|lawful|legal/i.test(text)) return false;
+    const named = vitaCountriesIn(text);
+    if (!named.size) return false;
+    const p = profile || {};
+    const home = (vitaCountry(p.country, { codes: true }) || { country: {} }).country.iso || '';
+    const mine = p.workRegion || vitaRegionForCountry(home);
+    return [...named].some(iso => {
+      const region = iso === 'EU' ? 'eu' : vitaRegionForCountry(iso);
+      if (!region) return iso !== home;
+      if (region !== mine) return true;
+      return region === 'eu' && iso !== home && !/citizen/.test(p.visaType || ''); // a permit covers one member state
+    });
+  }
+
+  /**
+   * Older versions copied region presets into four answers when the list was
+   * first made. Those still carry the list's creation time; an answer the user
+   * chose has a later one. Blank them until the user picks again.
+   */
+  const PRESET_IDS = ['sponsorship_now', 'legally_authorized', 'willing_relocate', 'drivers_license'];
+  function vitaWithholdPresets(bank) {
+    if (!Array.isArray(bank)) return bank;
+    const made = Math.min(...bank.filter(q => q && (q.origin || 'curated') === 'curated' && q.updatedAt).map(q => q.updatedAt));
+    return bank.map(q => (q && PRESET_IDS.includes(q.id) && q.answer && q.origin === 'curated' && (!q.updatedAt || q.updatedAt - made < 1000)
+      ? { ...q, previousAnswer: q.answer, answer: '', status: 'needs_review' } : q));
+  }
+
   const NEGATED = /\b(not|unable|cannot|cant|under\s+(the\s+age\s+of\s+)?(18|eighteen)|never|unwilling|without)\b|n['’]t\b/i;
 
   /** Id of the standard question this label asks, or ''. */
   function vitaStandardQuestion(label) {
     const t = String(label || '');
-    if (!t || t.length > 220 || NEGATED.test(t)) return '';
-    const hit = STANDARD.find(([, re]) => re.test(t));
+    if (!t || t.length > 220 || NEGATED.test(t) || vitaIsAdverseQuestion(t)) return '';
+    const hit = STANDARD.find(([id, re]) => re.test(t) && (!EXTRA[id] || EXTRA[id](t)));
     return hit ? hit[0] : '';
   }
 
@@ -457,6 +535,7 @@ Northern Ireland|Northern Ireland|County Antrim,County Armagh,County Down,County
   Object.assign(window, {
     VITA_COUNTRIES: COUNTRIES, VITA_COUNTIES: [...COUNTY.values()].map(c => c.name).sort(), VITA_CITY_COUNTY: CITY_COUNTY,
     vitaCountry, vitaCountyFor: countyFor, vitaPlaceOption, vitaPlaceText, vitaPlaceSuggestion, vitaIsCountryList, vitaCountryOption: countryOption,
+    vitaIsAdverseQuestion, vitaCountriesIn, vitaLegalCountryMismatch, vitaWithholdPresets,
     vitaStandardQuestion, vitaStandardOption, vitaStandardText,
   });
 })();

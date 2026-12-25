@@ -792,6 +792,7 @@
         const fctx = { ...ctx, field, data };
         const found = findInput(spec, value, fctx, env);
         if (!found) continue;
+        if (env.refuses && env.refuses(found.el)) continue;
         // Plain "phone" goes through the shared phone picker: national digits
         // when the input has its own country-code control, else +CC number.
         // (phone_stripped / phone_country are already site-specific.)
@@ -920,6 +921,7 @@
       docs: opts.docs || (() => ({})),
       enabled: opts.enabled || (() => true),
       stopped: opts.stopped || (() => false),
+      refuses: typeof opts.refuses === 'function' ? opts.refuses : null,
       phoneFor: typeof opts.phoneFor === 'function' ? opts.phoneFor : null,
       skipToken: opts.skipToken || (() => 0),
       onSkipField: opts.onSkipField || null,
