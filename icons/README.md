@@ -1,4 +1,4 @@
-# AutoApplyMax Icons
+# Vita Icons
 
 ## Design Concept
 
@@ -42,7 +42,7 @@ magick icon.svg -resize 128x128 icon128.png
 
 ## Current Icons
 
-The existing icons are placeholder LinkedIn-style icons. The new design better represents the automation aspect of AutoApplyMax.
+The existing icons are placeholder LinkedIn-style icons. The new design better represents the automation aspect of Vita.
 
 ## Icon Checklist
 

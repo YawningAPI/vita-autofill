@@ -266,7 +266,7 @@ Format as plain text (no markdown).
 - No authentication flow
 - CWS banner in popup.html links to premium version (can be hidden)
 
-**Action:** Remove all external links to vita.com dashboard/login
+**Action:** Remove all external links to the hosted dashboard/login
 
 ---
 
@@ -702,7 +702,7 @@ const DEV_TEST_KEYS = {
 
 ## Deployment Checklist
 
-- [ ] Remove all vita.com links except readme
+- [ ] Remove all hosted-site links
 - [ ] Add encryption utility for API keys
 - [ ] Test with all 4 AI providers (free tier)
 - [ ] Documentation for each AI provider setup

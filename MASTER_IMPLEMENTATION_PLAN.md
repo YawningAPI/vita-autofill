@@ -337,7 +337,7 @@ Each tab button is ~72px wide × 5 = 360px — fits within 400px popup.
 - Single resume upload section (moved to Resumes tab)
 - CWS install banner
 - Feedback card (CWS review link, Discord link)
-- Footer "Follow @Azo92i on Twitter"
+- Footer Twitter link
 - CWS banner dismiss button
 
 **Keep:**

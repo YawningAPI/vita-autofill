@@ -785,7 +785,7 @@ function customHeaders(apiKey, providerLabel) {
   const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` };
   // OpenRouter attribution headers (harmless elsewhere).
   if (providerLabel === 'openrouter') {
-    headers['HTTP-Referer'] = 'https://github.com/vita';
+    headers['HTTP-Referer'] = 'https://github.com/YawningAPI/vita-autofill';
     headers['X-Title'] = 'Vita';
   }
   return headers;

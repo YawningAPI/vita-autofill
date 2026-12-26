@@ -1,4 +1,4 @@
-// One-time v3.x (AutoApplyMax) → v4.0 (Vita) storage migration.
+// One-time v3.x → v4.0 storage migration.
 // Idempotent: guarded by vitaMigratedV4 flag. Safe to call from popup and
 // full page; whichever runs first wins. Old keys are kept as backup.
 

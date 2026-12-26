@@ -1,4 +1,4 @@
-# Contributing to LinkedIn Easy Apply Bot
+# Contributing to Vita
 
 Thank you for your interest in contributing! This document provides guidelines for contributing to this project.
 
@@ -53,8 +53,8 @@ Feature suggestions are welcome! Please open an issue with:
 
 Before submitting a PR:
 1. Test the extension by loading it in Chrome
-2. Test with the included test.html page
-3. Verify it works on actual LinkedIn job listings
+2. Run the browser tests: `python3 tests/run.py`
+3. Check it on a real application form, without submitting
 4. Check for console errors
 
 ## Areas for Contribution

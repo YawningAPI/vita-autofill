@@ -1,4 +1,4 @@
-# Changelog — Vita (formerly AutoApplyMax)
+# Changelog — Vita
 
 All notable changes to Vita will be documented in this file.
 
@@ -52,11 +52,10 @@ All notable changes to Vita will be documented in this file.
 
 ## [v4.0.0] - 2026-09-17
 
-### Rebrand: AutoApplyMax becomes Vita
+### Renamed to Vita
 - **New name everywhere** - UI strings, docs, code identifiers (`VITA_*`, `vita-*`), log prefixes, export filenames
 - **Clean storage migration** - one-time, idempotent: `aamLogs` copied to `vitaLogs` (backup retained), API keys re-encrypted from legacy salt to new salt; background keeps permanent read-fallback so old keys never break
 - **Version 4.0.0**, store title recommendation: "Vita — Job Application Autofill"
-- Stale `chrome-store-release/` artifact and `.zip` archives intentionally left untouched
 
 ## [v3.3.0] - 2026-09-17
 
@@ -160,8 +159,6 @@ All notable changes to Vita will be documented in this file.
 - Open source and transparent
 
 #### Community
-- Discord integration (https://discord.gg/xWaCXBZbws)
-- Twitter presence (@Azo92i)
 - Community-driven development
 - Feature voting and feedback
 
@@ -235,7 +232,4 @@ None yet - this is the first release!
 
 ## Links
 
-- [Discord Community](https://discord.gg/xWaCXBZbws)
-- [Twitter @Azo92i](https://twitter.com/Azo92i)
-- [Report Issues](https://github.com/yourusername/Vita/issues)
-- [GitHub Repo](https://github.com/yourusername/Vita)
+- [GitHub repo](https://github.com/YawningAPI/vita-autofill)

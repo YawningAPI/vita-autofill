@@ -1,202 +1,32 @@
+![Vita: fills in the job application, you press submit](docs/images/banner.png)
+
 # Vita
 
-**AI-powered Chrome extension for filling job applications.** One-click autofill on Indeed, Glassdoor, WTTJ & most job sites — with AI Resume Generation, Cover Letters, ATS Scoring & a full tracking Dashboard.
+A Chrome extension that fills in job applications from your saved profile, answers and resumes. It fills the page you are on, then stops. You check it and submit it yourself.
 
-<div align="center">
+![Vita beside an application form it has just filled](docs/images/autofill.png)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20Free-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)
-[![Website](https://img.shields.io/badge/Website-vita.com-0A66C2?style=for-the-badge&logo=google-chrome&logoColor=white)](https://www.vita.com)
-[![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/xWaCXBZbws)
+- Works on Greenhouse, Lever, Workday, Ashby and many other application sites, but not LinkedIn Easy Apply
+- Picks the resume and cover letter that match the job from your own folders
+- Optional AI for harder questions, using your own provider or a local model
 
-**[Install from Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)** to get the full experience with automatic updates, AI features & dashboard access.
-
-</div>
-
-> ** This GitHub repository contains the open-source core of Vita (the autofill engine). For the full experience including AI Resume Generator, AI Cover Letters, ATS Score Checker, Dashboard & Analytics, install from the [Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk) and create a free account at [vita.com](https://www.vita.com).**
-
----
-
-## See It In Action
-
-<div align="center">
-
-[![Vita Demo Video](https://img.youtube.com/vi/h7qUmzsk-Ps/maxresdefault.jpg)](https://youtu.be/h7qUmzsk-Ps)
-
-**Watch the 40s demo on YouTube**
-
-</div>
-
----
-
-## Why Vita?
-
-| Without Vita | With Vita |
-|---------------------|-------------------|
-| 3-4 hours/day filling forms | **One click per page**, then you check it |
-| 5-10 applications/day | **Far less typing per application** |
-| Same resume for every job | **AI-tailored resume per job** |
-| No cover letters (too tedious) | **AI cover letter in 1 click** |
-| Forget where you applied | **Full dashboard with analytics** |
-| No idea if your CV passes ATS | **ATS score checker (target 90%+)** |
-
----
-
-## Full Feature Suite
-
-### 1. Single-Page Autofill
-
-Vita fills the page you are on, then stops. **You check it and click Next or Submit yourself.** Vita never clicks Apply, Next or Submit, so a job is never applied to by mistake. LinkedIn Easy Apply is not supported.
-
-| Platform | What Vita Does |
-|----------|----------------------|
-| **Indeed** | Fills each step of the form |
-| **Glassdoor** | Form filling |
-| **WTTJ** | Full form completion |
-| **Monster** | Form filling |
-| **Any site** | Universal Autofill for any job application form |
-
-### 2. AI Resume Generator (NEW)
-
-Generate a **tailored, ATS-optimized resume** for each job in seconds:
-
-- **3 professional templates** — Modern, Consulting & Harvard
-- **Job-specific keyword matching** — extracts requirements and adapts your resume
-- **ATS compatibility scoring** — target 90%+ to pass Applicant Tracking Systems
-- **Before/After comparison** — see exactly what changed and why
-- **Edit & download** — manual editing, PDF export
-
-> Available on the [Vita Dashboard](https://www.vita.com/dashboard) — sign up free at [vita.com](https://www.vita.com)
-
-### 3. AI Cover Letter Generator (NEW)
-
-Personalized cover letters matched to each job description:
-
-- Company-specific personalization based on mission & values
-- Multiple professional tones
-- Job requirement matching
-- 1-click generation from the dashboard
-
-> Available on the [Vita Dashboard](https://www.vita.com/dashboard) — sign up free at [vita.com](https://www.vita.com)
-
-### 4. ATS Score Checker (FREE)
-
-Check your resume's ATS compatibility score instantly:
-
-- Upload your CV + paste job description
-- Get keyword match analysis
-- Actionable tips to improve your score
-- **100% free, no login required** — try it now at [vita.com/tools/ats-score-checker](https://www.vita.com/tools/ats-score-checker)
-
-### 5. Real-Time Dashboard & Analytics
-
-Track every application in one place at [vita.com/dashboard](https://www.vita.com/dashboard):
-
-- **Application history** — every job you applied to
-- **Status tracking** — Applied > Screening > Interview > Offer
-- **Performance analytics** — weekly/monthly stats, response rates
-- **CSV export** — download all your data
-- **Document history** — all generated resumes & cover letters saved
-
-### 6. Smart Form Filling
-
-- Human-like behavior with random delays (avoids detection)
-- Multi-selector detection (XPath + CSS) for robust element finding
-- Auto-retry on failed actions
-
----
+<p>
+  <img src="docs/images/popup.png" width="32%" alt="Vita popup with a matched resume and cover letter">
+  <img src="docs/images/settings.png" width="60%" alt="Vita settings page">
+</p>
 
 ## Install
 
-> **For the best experience, install from the Chrome Web Store.** You'll get automatic updates, AI features, dashboard access, and support.
+1. Run `git clone https://github.com/YawningAPI/vita-autofill.git`
+2. Open `chrome://extensions` and turn on **Developer mode**
+3. Click **Load unpacked** and choose the `vita-autofill` folder
 
-### Option A: Chrome Web Store (Recommended)
+Add your details under **Profile & Answers**, open an application form, then press Start in the popup.
 
-[![Install from Chrome Web Store](https://img.shields.io/badge/Install-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)
+## Privacy
 
-1. Click the link above
-2. Click "Add to Chrome"
-3. Sign up at [vita.com](https://www.vita.com) to unlock AI features & dashboard
-
-### Option B: Developer Mode (this repo)
-
-1. Clone this repo: `git clone https://github.com/Azoo92i/Vita.git`
-2. Go to `chrome://extensions/` → Enable "Developer mode"
-3. Click "Load unpacked" → Select the cloned folder
-4. **Note:** Developer installs don't auto-update. For AI resume/cover letter features and the tracking dashboard, sign up at [vita.com](https://www.vita.com)
-
----
-
-## How It Works
-
-```
-Install extension → Fill your profile once
-        ↓
-Open an application form → Click "Start" in the popup
-        ↓
-Vita fills the page → you check it and click Next or Submit
-        ↓
-AI generates tailored resume + cover letter per job
-        ↓
-Dashboard tracks everything in real-time
-```
-
----
-
-
-## Job Search Tips
-
-Based on data from thousands of automated applications:
-
-1. **Apply within 24 hours of posting.** Jobs posted <24h have 3x higher response rates.
-2. **Keep your resume ATS-simple.** Single column, standard fonts, no graphics. Target 70%+ keyword match.
-3. **Volume + quality is the formula.** 40-50 properly formatted applications/day with automation changes the math entirely.
-4. **Use AI to tailor each resume.** A generic resume gets ignored. Vita's AI adapts your CV to each job description automatically.
-5. **Track everything.** Use the [dashboard](https://www.vita.com/dashboard) to see which platforms get the best response rates.
-
----
-
-## Links
-
-| | |
-|---|---|
-| **Website** | [vita.com](https://www.vita.com) |
-| **Dashboard** | [vita.com/dashboard](https://www.vita.com/dashboard) |
-| **ATS Checker** | [vita.com/tools/ats-score-checker](https://www.vita.com/tools/ats-score-checker) |
-| **Blog** | [vita.com/blog](https://www.vita.com/blog) |
-| **Chrome Extension** | [Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk) |
-| **Discord** | [Join Community](https://discord.gg/xWaCXBZbws) |
-| **Twitter/X** | [@vita](https://x.com/vita) |
-
----
-
-## Security & Privacy
-
-- All data stored locally in your browser (chrome.storage)
-- Open source — fully transparent code
-- No tracking, no data collection
-- Resume processing uses secure API calls — your data is never stored on external servers
-
----
-
-## Contributing
-
-We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-- Report bugs via [Issues](https://github.com/Azoo92i/EAM-/issues)
-- Suggest features on [Discord](https://discord.gg/xWaCXBZbws)
-
----
+Your data stays in Chrome's extension storage, apart from what goes into the forms you fill and to the AI provider you choose. Anonymous usage stats are on by default and can be turned off in Settings. [Full policy](PRIVACY.md).
 
 ## License
 
-Licensed under **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE).
-
----
-
-<div align="center">
-
-**Vita — Go from 5 to 50+ job applications per day.**
-
-**[Install Free from Chrome Web Store](https://chromewebstore.google.com/detail/vita/oeaobljpdipleeanlfjppmlokkajodbk)** | **[Visit vita.com](https://www.vita.com)**
-
-</div>
+[AGPL-3.0](LICENSE). A modified version of AutoApplyMax, changed since September 2026. See the [changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md).
