@@ -2,18 +2,20 @@
 
 # Vita
 
-A Chrome extension that fills in job applications from your saved profile, answers and resumes. It fills the page you are on, then stops. You check it and submit it yourself.
+A Chrome extension that fills in job applications and learns from each one. It fills the page you are on, then stops. You check it and submit it yourself.
 
 ![Vita beside an application form it has just filled](docs/images/autofill.png)
 
-- Works on Greenhouse, Lever, Workday, Ashby and many other application sites, but not LinkedIn Easy Apply
-- Picks the resume and cover letter that match the job from your own folders
-- Optional AI for harder questions, using your own provider or a local model
+## How it learns
 
-<p>
-  <img src="docs/images/popup.png" width="32%" alt="Vita popup with a matched resume and cover letter">
-  <img src="docs/images/settings.png" width="60%" alt="Vita settings page">
-</p>
+- **New questions:** when a form asks something Vita hasn't seen, it saves the question for you. Answer it once and Vita can reuse the answer.
+- **AI answers:** AI can answer new questions from your profile. If it isn't sure, it leaves the field blank and saves its suggestion for you to check.
+- **Custom job pages:** on sites without built-in rules, AI works out the form. Vita remembers the fields it was confident about for your next visit.
+- **Better question list:** AI can suggest questions to prepare for from your resume, and merges duplicates.
+
+![New questions saved from job forms, one with an AI suggestion to check](docs/images/learning.png)
+
+Greenhouse, Lever, Workday, Ashby and many other sites have built-in rules. Vita also picks the matching resume and cover letter from your folders. AI is optional and uses your own provider or a local model.
 
 ## Install
 
