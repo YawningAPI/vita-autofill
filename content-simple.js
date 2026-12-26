@@ -2217,12 +2217,13 @@ try {
 // AI's suggestion attached (user confirms — suggestions never auto-fill).
 async function persistLowConfidence(items) {
   try {
-    const { lowConfidenceQueue = [] } = await chrome.storage.local.get(['lowConfidenceQueue']);
+    const { lowConfidenceQueue = [], dismissedQuestions: dismissed = [] } = await chrome.storage.local.get(['lowConfidenceQueue', 'dismissedQuestions']);
     const have = new Set(lowConfidenceQueue.map(q => ((q.label || '') + '|' + (q.hostname || '')).toLowerCase()));
     let added = 0;
     for (const it of items) {
       const key = ((it.label || '') + '|' + window.location.hostname).toLowerCase();
       if (!String(it.label || '').trim() || have.has(key)) continue;
+      if ([lowConfidenceQueue, dismissed].some(l => vitaFindQuestion(it.label, l, { eeo: true }))) continue;
       lowConfidenceQueue.push({
         id: 'lowconf_' + Date.now().toString(36) + '_' + added,
         label: String(it.label).slice(0, 200),
@@ -2458,6 +2459,19 @@ function fillEEODecline(container) {
 // Stored in chrome.storage.local.learnedQueue for review on the full page.
 // Returns the number of newly queued items. Labels already tracked in the
 // low-confidence queue are skipped (they are surfaced with a suggestion there).
+/** Does the profile or a saved question already cover this one? */
+function isKnownQuestion(f, label, bank, profile) {
+  if (vitaFindQuestion(label, bank, { eeo: true })) return true;
+  try {
+    const cls = vitaClassifyField({ el: f.el, label, options: f.options || [], type: f.type === 'yes_no' ? 'radio' : f.type || 'text' });
+    if (['profile', 'place', 'phoneCode'].includes(cls.kind)) return true;
+    if (cls.kind === 'standard') return bank.some(q => q.id === cls.id);
+    // Asked about another country, it needs an answer of its own.
+    if (cls.kind === 'yesno' || cls.kind === 'rtw') return !vitaLegalCountryMismatch(label, profile);
+  } catch (e) {}
+  return false;
+}
+
 let _learnReportThrottle = 0;
 async function reportLearnedQuestions(fields) {
   const now = Date.now();
@@ -2465,16 +2479,18 @@ async function reportLearnedQuestions(fields) {
   _learnReportThrottle = now;
   try {
     const { learnedQueue = [], lowConfidenceQueue = [] } = await chrome.storage.local.get(['learnedQueue', 'lowConfidenceQueue']);
-    const have = new Set(learnedQueue.map(q => (q.label || '').toLowerCase()));
-    const lowconf = new Set((lowConfidenceQueue || []).map(q => (q.label || '').toLowerCase()));
+    const { dismissedQuestions = [] } = await chrome.storage.local.get(['dismissedQuestions']);
+    const bank = (await vitaLoadBank()) || [];
+    const profile = buildProfileForAI();
     let added = 0;
-    for (const f of (fields || []).slice(0, 10)) {
+    for (const f of (fields || [])) {
+      if (added >= 15) break;
       let label = String(f.label || '').trim();
       label = typeof cleanScrapedLabelText === 'function' ? cleanScrapedLabelText(label) : label;
       if (!label || label.length < 3 || label.length > 160) continue;
       if (/no location found|different location|locationloading/i.test(label)) continue;
-      if (have.has(label.toLowerCase())) continue;
-      if (lowconf.has(label.toLowerCase())) continue;
+      if (isKnownQuestion(f, label, bank, profile)) continue;
+      if ([learnedQueue, lowConfidenceQueue, dismissedQuestions].some(l => vitaFindQuestion(label, l, { eeo: true }))) continue;
       learnedQueue.push({
         id: 'learned_' + now.toString(36) + '_' + added,
         label, type: f.type || 'text',
@@ -2486,7 +2502,6 @@ async function reportLearnedQuestions(fields) {
         status: 'needs_review',
         createdAt: now,
       });
-      have.add(label.toLowerCase());
       added++;
     }
     if (added > 0) {
@@ -2532,7 +2547,7 @@ function harvestPageQuestions() {
     if (!label || seen.has(label.toLowerCase())) return;
     seen.add(label.toLowerCase());
     out.push({
-      label,
+      label, el: f.el,
       type: f.type || 'text',
       options: Array.isArray(f.options) ? f.options.slice(0, 12) : [],
       required: !!f.required,
@@ -2553,7 +2568,7 @@ function harvestPageQuestions() {
   ).forEach(el => {
     if (!el.offsetParent) return;
     const label = labelOf(el);
-    const entry = { label, type: el.tagName === 'SELECT' ? 'select' : (el.type || 'text'), required: isRequiredField(el, label) };
+    const entry = { label, el, type: el.tagName === 'SELECT' ? 'select' : (el.type || 'text'), required: isRequiredField(el, label) };
     if (el.tagName === 'SELECT') {
       entry.options = [...el.options].map(o => (o.text || '').trim()).filter(Boolean);
     }
@@ -3728,9 +3743,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         const localCfg = await chrome.storage.local.get(profileKeys);
         const backup = localCfg.vitaPreprodProfileBackup || {};
         config = { ...backup, ...localCfg, ...syncCfg };
-        if (Array.isArray(localCfg.answerBank) && (!Array.isArray(syncCfg.answerBank) || localCfg.answerBank.length >= syncCfg.answerBank.length)) {
-          config.answerBank = localCfg.answerBank;
-        }
+        config.answerBank = (await vitaLoadBank()) || config.answerBank;
         config.answerBank = vitaWithholdPresets(config.answerBank);
 
         // Field-by-field prefs: switched-off fields are blanked at the source.

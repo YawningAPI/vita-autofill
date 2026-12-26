@@ -1266,12 +1266,20 @@ function abCard(q) {
   return `<div class="fp-table-wrap" style="margin-bottom:8px;padding:10px 12px;" data-ab-card="${id}">
     <div style="font-size:13px;font-weight:600;margin-bottom:2px;">${escapeHtml(q.question)}</div>
     <div style="font-size:11px;color:#64748b;margin-bottom:8px;">${escapeHtml(cat)}${escapeHtml(origin)}${needsReview}${regionChip}</div>
-    ${control}</div>`;
+    ${control}${abWordings(q)}</div>`;
+}
+
+// Other wordings that get this answer, each removable if merged by mistake.
+function abWordings(q) {
+  if (!(q.aliases || []).length) return '';
+  return `<details style="margin-top:8px;font-size:12px;"><summary>Also asked as (${q.aliases.length})</summary>${q.aliases.map(a => `
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px;"><span>${escapeHtml(a)}</span>
+      <button class="btn-secondary btn-small" data-ab-split="${escapeHtml(q.id)}" data-wording="${escapeHtml(a)}" aria-label="Separate: ${escapeHtml(a)}">Separate</button></div>`).join('')}</details>`;
 }
 
 function getOpenGroups() {
   const openMap = {};
-  document.querySelectorAll('#ab-groups details').forEach(d => {
+  document.querySelectorAll('#ab-groups > details').forEach(d => {
     const text = d.querySelector('summary')?.textContent || '';
     if (text.includes('Required')) openMap.required = d.open;
     if (text.includes('Non-Priority')) openMap.nonp = d.open;
@@ -1388,6 +1396,7 @@ async function loadAnswerBank() {
       if (fresh) answerBankCache = fresh;
     }
   }
+  if (typeof tidyQuestions === 'function') answerBankCache = (await tidyQuestions()) || answerBankCache;
   if (typeof getLearnedQueue === 'function') learnedCache = await getLearnedQueue();
   if (typeof getLowConfQueue === 'function') lowconfCache = await getLowConfQueue();
   try {
@@ -1438,6 +1447,14 @@ document.getElementById('ab-groups')?.addEventListener('click', async e => {
     if (typeof getLearnedQueue === 'function') learnedCache = await getLearnedQueue();
     renderAnswerBank();
     renderLearned();
+    return;
+  }
+  const split = e.target.closest('[data-ab-split]');
+  if (split) {
+    answerBankCache = await splitWording(split.dataset.abSplit, split.dataset.wording);
+    learnedCache = await getLearnedQueue();
+    fpFlashSaved('Now a separate question');
+    renderAnswerBank();
     return;
   }
   const lcSave = e.target.closest('[data-lowconf-save]');

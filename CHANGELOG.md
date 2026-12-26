@@ -5,6 +5,8 @@ All notable changes to Vita will be documented in this file.
 ## [Unreleased] - 2026-10-22
 
 ### Autofill
+- **Questions no longer pile up** (`modules/question-match.js`) - one matcher decides whether a question is already covered by the profile, a saved question or an earlier wording. AI merges now remember the new wording, so it gets the saved answer next time; wordings that differ in country, number, time or polarity stay separate. Saved questions list their other wordings under **Also asked as**, each with a **Separate** button. Dismissed questions stay dismissed
+- Fix: AI merges were saved to a copy of the question list that was ignored or over the sync size limit, and could overwrite answers saved in the meantime
 - **Label pass on every field** (`modules/field-scanner.js`) - site rules are now a speed-up only: after them, every still-empty field is read by its label and filled from the profile, yes/no answers or saved answers. Covers text, selects, comboboxes, radio and checkbox groups, contenteditable, shadow DOM and same-origin iframes. One label reader (aria-labelledby, own label before a fieldset legend, nearest question text); fields are de-duplicated by element, not label text
 - **Open questions stay open** - "Describe a role where…", "Why…" and long questions are never filled with profile data (the old `/role/`, `/title/`, `/address/` patterns are anchored to short labels); referee / emergency-contact / manager fields never get the applicant's details
 - **Filled means filled** - a field is marked done only after its value reads back; values a site rejects are retried by the next pass or the AI

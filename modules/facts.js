@@ -2,7 +2,7 @@
 // Answers one question for every matcher: "which of these options means the
 // same as the user's answer?" No match means no answer; nothing here guesses.
 (function () {
-  if (window.vitaCountry) return;
+  if (globalThis.vitaCountry) return; // also loaded by the service worker
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
@@ -532,7 +532,7 @@ Northern Ireland|Northern Ireland|County Antrim,County Armagh,County Down,County
     return /^(yes|no)$/i.test(a) ? a[0].toUpperCase() + a.slice(1).toLowerCase() : a;
   }
 
-  Object.assign(window, {
+  Object.assign(globalThis, {
     VITA_COUNTRIES: COUNTRIES, VITA_COUNTIES: [...COUNTY.values()].map(c => c.name).sort(), VITA_CITY_COUNTY: CITY_COUNTY,
     vitaCountry, vitaCountyFor: countyFor, vitaPlaceOption, vitaPlaceText, vitaPlaceSuggestion, vitaIsCountryList, vitaCountryOption: countryOption,
     vitaIsAdverseQuestion, vitaCountriesIn, vitaLegalCountryMismatch, vitaWithholdPresets,

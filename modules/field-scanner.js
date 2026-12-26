@@ -548,38 +548,12 @@
   }
 
   // ── Saved answers (answer bank) ────────────────────────────────────────────
-  const STOP = new Set(('a an the and or of to in for on at by with your you are is do does did be have has will would ' +
-    'can could this that what which please our us we if any as from it its there their them i me my yes no').split(' '));
-  function tokens(s) {
-    return new Set(String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)
-      .filter(w => w.length >= 3 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, '')));
-  }
+  const tokens = s => vitaTokens(s);
 
-  // Words that don't change what is being asked. Any other word found on one
-  // side only ("Java" / "Python", "now" / "future") makes it another question.
-  const FILLER = tokens('current currently role position job company employer work working professional relevant please select choose enter many much ' +
-    'total any country apply applying application applicant legally team here there tell provide give state specify describe need would like best level using');
-  const sameQuestion = (a, b) => [...a].every(w => b.has(w) || FILLER.has(w)) && [...b].every(w => a.has(w) || FILLER.has(w));
-
-  /** Best saved answer for a question label, or null. Dice ≥ 0.6 on content words. */
+  /** Best saved answer for a question label, or null. */
   function matchBankAnswer(label, bank) {
-    const a = tokens(label);
-    if (a.size < 1) return null;
-    let best = null, bestScore = 0;
-    for (const q of bank || []) {
-      if (!q || !q.answer || !String(q.answer).trim() || q.eeo || q.category === 'eeo') continue;
-      const b = tokens(q.question);
-      if (!b.size || !sameQuestion(a, b) || [...vitaCountriesIn(q.question)].sort().join() !== [...vitaCountriesIn(label)].sort().join()) continue;
-      let shared = 0;
-      a.forEach(w => { if (b.has(w)) shared++; });
-      if (shared < Math.min(2, a.size)) continue;
-      // Dice, or every content word of the shorter question present (≥2 words).
-      const dice = (2 * shared) / (a.size + b.size);
-      const cover = shared >= 2 && shared === Math.min(a.size, b.size) ? 0.6 + 0.1 * Math.min(shared, 3) / 3 : 0;
-      const score = Math.max(dice, cover);
-      if (score > bestScore) { bestScore = score; best = q; }
-    }
-    return bestScore >= 0.6 ? { answer: String(best.answer), id: best.id, score: Math.round(bestScore * 100) / 100 } : null;
+    const hit = vitaFindQuestion(label, bank, { answered: true });
+    return hit ? { answer: String(hit.q.answer), id: hit.q.id, score: hit.score } : null;
   }
 
   // ── Option matching ────────────────────────────────────────────────────────

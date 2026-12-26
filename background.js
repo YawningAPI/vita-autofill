@@ -3,6 +3,8 @@
 
 import { callAI, testConnection, getOllamaModels, getGeminiModels, getOpenAIModels, getCustomModels,
   resolveTaskConfig, resolvePrompt, promptVersionHash, validateScoreResponse } from './modules/ai-router.js';
+import './modules/facts.js';
+import './modules/question-match.js';
 
 // ── Install ───────────────────────────────────────────────────────────────────
 
@@ -392,21 +394,20 @@ async function handleGapAnalysis({ resumeText, masterSummary, bankAnswers, learn
 }
 
 // ── Question normalize: merge NEW raw questions into the AnswerBank ─────────
-// source 'learned' → NEW are learnedQueue items newer than lastNormalizeTs.
+// source 'learned' → NEW are learnedQueue items the AI has not settled in two tries.
 // other sources → NEW come from the caller (AI suggestions, gap questions).
 // Answers are never invented or overwritten; only wording/options/priority merge.
 async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
   const src = String(source || 'learned');
-  const { answerBank = null } = await chrome.storage.sync.get(['answerBank']);
+  let answerBank = await vitaLoadBank();
   if (!Array.isArray(answerBank)) {
     return { success: false, error: 'AnswerBank not initialized — open Profile & Answers once.' };
   }
   let { learnedQueue = [] } = await chrome.storage.local.get(['learnedQueue']);
-  const { lastNormalizeTs = 0 } = await chrome.storage.local.get(['lastNormalizeTs']);
 
   let NEW;
   if (src === 'learned') {
-    NEW = learnedQueue.filter(q => (q.createdAt || 0) > lastNormalizeTs).slice(0, 30);
+    NEW = learnedQueue.filter(q => !q.keepSeparate && (q.tries || 0) < 2).slice(0, 30);
   } else {
     NEW = (Array.isArray(newQuestions) ? newQuestions : []).slice(0, 30).map((q, i) => ({
       tempId: q.tempId || q.id || ('n' + i),
@@ -424,7 +425,10 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
   // Learned items already carry queue ids as identity.
   if (src === 'learned') NEW = NEW.map(q => ({ ...q, tempId: q.id }));
 
-  const existing = answerBank.slice(0, 80).map(q => ({
+  // Likely matches first, in case the list has to be cut to fit the prompt.
+  const words = vitaTokens(NEW.map(q => q.label).join(' '));
+  const overlap = q => [...vitaTokens(q.question)].filter(w => words.has(w)).length;
+  const existing = answerBank.map(q => [overlap(q), q]).sort((a, b) => b[0] - a[0]).slice(0, 150).map(([, q]) => ({
     id: q.id, question: q.question, type: q.type, category: q.category,
     priority: q.priority, answer: q.answer ? 'answered' : '',
   }));
@@ -454,92 +458,81 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
     return { success: false, error: e.message };
   }
 
+  // The user may have saved answers while the AI was working.
+  answerBank = (await vitaLoadBank()) || answerBank;
+  ({ learnedQueue = [] } = await chrome.storage.local.get(['learnedQueue']));
+
   const summary = { merged: 0, added: 0, mergedExisting: 0, discarded: 0, conflicts: [] };
-  const consumedTempIds = new Set();
+  const consumed = new Set();
   const REWRITABLE_ORIGINS = new Set(['learned', 'ai-gap', 'learned-clean', 'ai-suggest', 'lowconf']);
-  const byId = Object.fromEntries(answerBank.map(q => [q.id, q]));
   const stamp = Date.now().toString(36);
+  const newById = new Map(NEW.map(q => [String(q.tempId), q]));
+
+  const addQuestion = (question, c, item) => {
+    const q = {
+      id: 'nq_' + stamp + '_' + summary.added,
+      question, type: c.type, options: c.options, category: c.category, priority: c.priority,
+      required: c.priority === 'required', answer: '',
+      origin: src === 'learned' ? 'learned-clean' : src,
+      hostname: (item && item.hostname) || '', status: 'needs_review', updatedAt: Date.now(),
+    };
+    answerBank.push(q);
+    summary.added++;
+    return q;
+  };
 
   for (const c of (result.canonical || [])) {
-    (c.sourceNewIds || []).forEach(id => consumedTempIds.add(String(id)));
-    const target = c.matchesExistingId ? byId[c.matchesExistingId] : null;
-    if (target) {
-      // Merge into existing: canonical wording only for non-curated origins;
-      // curated wording is hand-written and stays. Never touch the answer.
-      if (REWRITABLE_ORIGINS.has(target.origin) && c.question && target.question !== c.question) {
-        target.question = c.question;
+    const items = c.sourceNewIds.map(id => newById.get(String(id))).filter(q => q && q.label && !consumed.has(String(q.tempId)));
+    let target = answerBank.find(q => q.id === c.matchesExistingId) || null;
+    const found = !target && vitaFindQuestion(c.question, answerBank, { eeo: true });
+    if (found) target = found.q;
+    for (const item of items) {
+      consumed.add(String(item.tempId));
+      // The AI's match counts only if both ask about the same country, number,
+      // time and polarity. Otherwise the question stays separate.
+      if (target && vitaCanMergeQuestions(item.label, target.question)) {
+        vitaAddWording(target, item.label);
+        summary.merged++;
+        continue;
       }
-      if (target.type === 'select' && (!target.options || !target.options.length) && c.options.length) {
-        target.options = c.options;
-      }
-      if (!target.priority) target.priority = c.priority;
-      if (target.required === undefined) target.required = (c.priority === 'required');
-      target.updatedAt = Date.now();
-      summary.merged++;
-    } else {
-      const srcItem = NEW.find(q => String(q.tempId) === String((c.sourceNewIds || [])[0]));
-      answerBank.push({
-        id: 'nq_' + stamp + '_' + summary.added,
-        question: c.question,
-        type: c.type,
-        options: c.options,
-        category: c.category,
-        priority: c.priority,
-        required: c.priority === 'required',
-        answer: '',
-        origin: src === 'learned' ? 'learned-clean' : src,
-        hostname: (srcItem && srcItem.hostname) || '',
-        status: 'needs_review',
-        updatedAt: Date.now(),
-      });
-      summary.added++;
+      const same = vitaFindQuestion(item.label, answerBank, { eeo: true });
+      if (same) { summary.merged++; continue; }
+      const clean = vitaCanMergeQuestions(item.label, c.question);
+      const q = addQuestion(clean ? c.question : item.label, c, item);
+      if (clean) { vitaAddWording(q, item.label); target = target || q; }
     }
-    // Existing↔existing duplicates: merge only when safe.
+    if (!target) continue;
+    // Tidy the wording only while there is no answer that belongs to the old one.
+    if (REWRITABLE_ORIGINS.has(target.origin) && !target.answer && c.question && vitaCanMergeQuestions(target.question, c.question)) {
+      const old = target.question;
+      target.question = c.question;
+      vitaAddWording(target, old);
+    }
+    if (target.type === 'select' && !(target.options || []).length && c.options.length) target.options = c.options;
+    if (!target.priority) target.priority = c.priority;
+    if (target.required === undefined) target.required = c.priority === 'required';
     for (const dupeId of (c.duplicateExistingIds || [])) {
-      const dupe = byId[dupeId];
-      const keep = target || answerBank.find(q => q.id === c.matchesExistingId);
-      if (!dupe || !keep || dupe.id === keep.id) continue;
-      const dupeAns = String(dupe.answer || '').trim().toLowerCase();
-      const keepAns = String(keep.answer || '').trim().toLowerCase();
-      if (!dupeAns) {
-        answerBank.splice(answerBank.indexOf(dupe), 1);
-        delete byId[dupe.id];
-        summary.mergedExisting++;
-      } else if (!keepAns) {
-        keep.answer = dupe.answer; keep.status = 'answered';
-        answerBank.splice(answerBank.indexOf(dupe), 1);
-        delete byId[dupe.id];
-        summary.mergedExisting++;
-      } else if (dupeAns === keepAns) {
-        answerBank.splice(answerBank.indexOf(dupe), 1);
-        delete byId[dupe.id];
-        summary.mergedExisting++;
-      } else {
-        summary.conflicts.push({ question: keep.question, answers: [keep.answer, dupe.answer] });
-      }
+      const dupe = answerBank.find(q => q.id === dupeId);
+      if (!dupe || dupe === target || !answerBank.includes(target)) continue;
+      const answers = [target.answer, dupe.answer];
+      const outcome = vitaMergeQuestion(answerBank, target, dupe);
+      if (outcome === 'merged') summary.mergedExisting++;
+      if (outcome === 'conflict') summary.conflicts.push({ question: target.question, answers });
     }
   }
-  for (const d of (result.discarded || [])) {
-    consumedTempIds.add(String(d.sourceNewId));
-    summary.discarded++;
-  }
+  const discarded = (result.discarded || []).map(d => newById.get(String(d.sourceNewId))).filter(q => q && !consumed.has(String(q.tempId)));
+  discarded.forEach(q => consumed.add(String(q.tempId)));
+  summary.discarded = discarded.length;
+  if (src === 'learned') await vitaDismissQuestions(discarded.map(q => q.label));
 
-  // Consume matched/discarded queue items (learned flow) and drop queue items
-  // whose label is now covered by a canonical question (other flows).
-  const canonicalLabels = new Set((result.canonical || []).map(c => (c.question || '').toLowerCase()));
   const before = learnedQueue.length;
-  learnedQueue = learnedQueue.filter(q => {
-    if (consumedTempIds.has(String(q.id))) return false;
-    if (src !== 'learned' && q.label && canonicalLabels.has(q.label.toLowerCase())) {
-      summary.merged++;
-      return false;
-    }
-    return true;
-  });
+  const sent = new Set(NEW.map(q => String(q.tempId)));
+  learnedQueue = learnedQueue.filter(q => !consumed.has(String(q.id)))
+    .map(q => (sent.has(String(q.id)) ? { ...q, tries: (q.tries || 0) + 1 } : q));
+  learnedQueue = vitaPruneQueue(learnedQueue, answerBank);
 
-  await chrome.storage.sync.set({ answerBank });
+  await vitaSaveBank(answerBank);
   await chrome.storage.local.set({ learnedQueue });
-  if (src === 'learned') await chrome.storage.local.set({ lastNormalizeTs: Date.now() });
   return { success: true, summary, queueRemoved: before - learnedQueue.length };
 }
 

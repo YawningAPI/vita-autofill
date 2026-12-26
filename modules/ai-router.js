@@ -1049,7 +1049,7 @@ function buildNormalizeMessage(existing, newQuestions, regionSummary) {
   // Both sections are char-budgeted; the ask gets the larger share.
   const nw = takeFit((newQuestions || []).slice(0, 30), 4500, (q, i) =>
     `- [${q.tempId || ('n' + i)} | ${q.type || 'text'}${q.required ? ' | required' : ''}${q.eeo ? ' | eeo' : ''}${Array.isArray(q.options) && q.options.length ? ' | options: ' + q.options.slice(0, 12).join(' / ') : ''}${q.hostname ? ' | site: ' + String(q.hostname).slice(0, 60) : ''}] ${truncate(String(q.label || q.question || ''), 200)}`);
-  const ex = takeFit((existing || []).slice(0, 80), 2500, q =>
+  const ex = takeFit((existing || []).slice(0, 150), 9000, q =>
     `- [${q.id} | ${q.type || 'text'} | ${q.category || 'general'} | ${q.priority || 'required'} | ${q.answer ? 'answered' : 'blank'}] ${truncate(String(q.question || ''), 140)}`);
   const region = regionSummary ? `\n\nAPPLICANT REGION (company-agnostic):\n${wrapUntrusted(truncate(regionSummary, 400))}` : '';
   return `${INJECTION_GUARD}\nNEW RAW QUESTIONS (canonicalize these):\n${wrapUntrusted(nw || '(none)')}\n\nEXISTING BANK QUESTIONS:\n${wrapUntrusted(ex || '(none)')}${region}`;

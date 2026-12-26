@@ -55,47 +55,8 @@
 
   // ── Storage CRUD ───────────────────────────────────────────────────────────
 
-  async function getAnswerBank() {
-    try {
-      const local = await chrome.storage.local.get(["answerBank", "answerBankBackup"]);
-      const sync = await chrome.storage.sync.get(["answerBank"]);
-      const localBank = (Array.isArray(local.answerBank) && local.answerBank.length > 0) ? local.answerBank
-        : (Array.isArray(local.answerBankBackup) ? local.answerBankBackup : null);
-      const syncBank = (Array.isArray(sync.answerBank) && sync.answerBank.length > 0) ? sync.answerBank : null;
-      if (localBank && syncBank) {
-        const localAns = localBank.filter(q => q.answer && String(q.answer).trim()).length;
-        const syncAns = syncBank.filter(q => q.answer && String(q.answer).trim()).length;
-        return localAns >= syncAns ? localBank : syncBank;
-      }
-      return localBank || syncBank || null;
-    } catch (e) {
-      try {
-        const local = await chrome.storage.local.get(["answerBank"]);
-        return Array.isArray(local.answerBank) ? local.answerBank : null;
-      } catch (err) {
-        return null;
-      }
-    }
-  }
-
-  async function saveAnswerBank(bank) {
-    if (!Array.isArray(bank)) return;
-    // Always save to local storage (unlimited capacity, reliable in preprod & dev reloads)
-    try {
-      await chrome.storage.local.set({
-        answerBank: bank,
-        answerBankBackup: bank,
-        answerBankLastSaved: Date.now()
-      });
-    } catch (e) {}
-
-    // Also attempt sync storage; safely catch quota error if size exceeds 8KB
-    try {
-      await chrome.storage.sync.set({ answerBank: bank });
-    } catch (e) {
-      // Exceeds 8KB sync limit - local storage holds authoritative data
-    }
-  }
+  const getAnswerBank = () => vitaLoadBank();
+  const saveAnswerBank = bank => vitaSaveBank(bank);
 
   // Seed on first run. The old flat profile keys are not imported: they mostly
   // hold region presets, not answers the user gave.
@@ -214,16 +175,20 @@
 
   async function acceptAIQuestions(questions) {
     const bank = (await getAnswerBank()) || await ensureSeeded();
-    const have = new Set(bank.map(q => q.question.toLowerCase()));
-    let added = 0;
-    for (const q of (questions || [])) {
-      if (!q.question || have.has(q.question.toLowerCase())) continue;
-      bank.push({ ...q, status: 'needs_review', updatedAt: Date.now() });
-      have.add(q.question.toLowerCase());
-      added++;
-    }
+    const added = addNewQuestions(bank, questions, {});
     await saveAnswerBank(bank);
     return { bank, added };
+  }
+
+  // Adds only questions the bank doesn't ask yet, in any wording.
+  function addNewQuestions(bank, questions, extra) {
+    let added = 0;
+    for (const q of (questions || [])) {
+      if (!q.question || vitaFindQuestion(q.question, bank, { eeo: true })) continue;
+      bank.push({ ...q, ...extra, status: 'needs_review', updatedAt: Date.now() });
+      added++;
+    }
+    return added;
   }
 
   // ── Dynamic gap analysis (ambiguity-driven, not static) ────────────────────
@@ -267,12 +232,7 @@
         target.evidence = p.evidence; target.updatedAt = Date.now(); queued++;
       }
     }
-    const have = new Set(bank.map(q => (q.question || '').toLowerCase()));
-    for (const q of (questions || [])) {
-      if (!q.question || have.has(q.question.toLowerCase())) continue;
-      bank.push({ ...q, origin: 'ai-gap', status: 'needs_review', updatedAt: Date.now() });
-      have.add(q.question.toLowerCase()); addedQ++;
-    }
+    addedQ = addNewQuestions(bank, questions, { origin: 'ai-gap' });
     await saveAnswerBank(bank);
     return { bank, applied, queued, addedQ };
   }
@@ -303,10 +263,10 @@
     if (!item) return null;
     const bank = (await getAnswerBank()) || await ensureSeeded();
     const normLabel = (item.label || item.question || '').toLowerCase().trim();
-    const existingIdx = bank.findIndex(q => q.id === id || (q.question && q.question.toLowerCase().trim() === normLabel));
+    const same = bank.find(q => q.id === id) || (vitaFindQuestion(item.label || item.question, bank, { eeo: !!item.eeo }) || {}).q;
     const ansStr = String(answer || '').trim();
     const promotedEntry = {
-      id: existingIdx >= 0 ? bank[existingIdx].id : ('learned_promoted_' + Date.now().toString(36)),
+      id: ('learned_promoted_' + Date.now().toString(36)),
       question: item.label || item.question || '',
       type: item.type === 'select' ? 'select' : (item.type === 'number' ? 'text' : (item.type || 'text')),
       options: item.options || [],
@@ -317,8 +277,10 @@
       status: ansStr ? 'answered' : 'needs_review',
       updatedAt: Date.now(),
     };
-    if (existingIdx >= 0) {
-      bank[existingIdx] = { ...bank[existingIdx], ...promotedEntry };
+    // A question already in the bank keeps its wording and options.
+    if (same) {
+      Object.assign(same, { answer: same.type === 'yes_no' && /^(yes|no)$/i.test(ansStr) ? ansStr.toLowerCase() : ansStr, status: promotedEntry.status, updatedAt: Date.now() });
+      vitaAddWording(same, item.label || item.question);
     } else {
       bank.push(promotedEntry);
     }
@@ -330,6 +292,7 @@
 
   async function dismissLearned(id) {
     const queue = await getLearnedQueue();
+    await vitaDismissQuestions(queue.filter(q => q.id === id).map(q => q.label));
     await chrome.storage.local.set({ learnedQueue: queue.filter(q => q.id !== id) });
   }
 
@@ -353,10 +316,10 @@
     const bank = (await getAnswerBank()) || await ensureSeeded();
     const hasOptions = Array.isArray(item.options) && item.options.length > 0;
     const normLabel = (item.label || item.question || '').toLowerCase().trim();
-    const existingIdx = bank.findIndex(q => q.id === id || (q.question && q.question.toLowerCase().trim() === normLabel));
+    const same = bank.find(q => q.id === id) || (vitaFindQuestion(item.label || item.question, bank, { eeo: !!item.eeo }) || {}).q;
     const ansStr = String(answer || '').trim();
     const entry = {
-      id: existingIdx >= 0 ? bank[existingIdx].id : ('lowconf_' + Date.now().toString(36)),
+      id: ('lowconf_' + Date.now().toString(36)),
       question: item.label || item.question || '',
       type: hasOptions ? 'select' : 'text',
       options: hasOptions ? item.options.slice(0, 12) : [],
@@ -369,8 +332,10 @@
       status: ansStr ? 'answered' : 'needs_review',
       updatedAt: Date.now(),
     };
-    if (existingIdx >= 0) {
-      bank[existingIdx] = { ...bank[existingIdx], ...entry };
+    // A question already in the bank keeps its wording and options.
+    if (same) {
+      Object.assign(same, { answer: same.type === 'yes_no' && /^(yes|no)$/i.test(ansStr) ? ansStr.toLowerCase() : ansStr, status: entry.status, updatedAt: Date.now() });
+      vitaAddWording(same, item.label || item.question);
     } else {
       bank.push(entry);
     }
@@ -382,7 +347,33 @@
 
   async function dismissLowConf(id) {
     const queue = await getLowConfQueue();
+    await vitaDismissQuestions(queue.filter(q => q.id === id).map(q => q.label));
     await chrome.storage.local.set({ lowConfidenceQueue: queue.filter(q => q.id !== id) });
+  }
+
+  /** Fold repeats into the questions already saved. Runs when the page opens. */
+  async function tidyQuestions() {
+    const bank = await getAnswerBank();
+    if (!bank) return null;
+    if (vitaDedupeBank(bank)) await saveAnswerBank(bank);
+    const queue = await getLearnedQueue();
+    const kept = vitaPruneQueue(queue, bank);
+    if (kept.length !== queue.length) await chrome.storage.local.set({ learnedQueue: kept });
+    return bank;
+  }
+
+  /** Undo a merge: the wording becomes a question of its own again. */
+  async function splitWording(id, wording) {
+    const bank = (await getAnswerBank()) || [];
+    const q = bank.find(x => x.id === id);
+    if (!q || !(q.aliases || []).includes(wording)) return bank;
+    q.aliases = q.aliases.filter(a => a !== wording);
+    await saveAnswerBank(bank);
+    const queue = await getLearnedQueue();
+    queue.push({ id: 'learned_' + Date.now().toString(36) + '_split', label: wording, type: q.type || 'text', options: q.options || [], eeo: !!q.eeo,
+      hostname: '', status: 'needs_review', createdAt: Date.now(), keepSeparate: true });
+    await chrome.storage.local.set({ learnedQueue: queue });
+    return bank;
   }
 
   // ── Question normalize (AI dedupe + clean) ─────────────────────────────────
@@ -414,7 +405,7 @@
     answerBankValue, isDeclineAnswer, migrateBlankDefaults,
     requestAIQuestions, acceptAIQuestions,
     requestGapAnalysis, applyGapResult,
-    getLearnedQueue, promoteLearned, dismissLearned,
+    getLearnedQueue, promoteLearned, dismissLearned, tidyQuestions, splitWording,
     getLowConfQueue, saveLowConfAnswer, dismissLowConf,
     requestNormalize,
   });
