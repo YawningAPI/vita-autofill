@@ -2,7 +2,11 @@
 
 All notable changes to Vita will be documented in this file.
 
-## [Unreleased] - 2026-10-22
+## [0.9.0 beta] - 2026-12-26
+
+Vita is in beta, and its version numbers restart here. The 4.x and earlier entries below are older than 0.9.0.
+
+The version is set only in `manifest.json` (`version` and `version_name`). Betas are `0.x`; the first stable release will be `1.0.0`.
 
 ### Autofill
 - **Questions no longer pile up** (`modules/question-match.js`) - one matcher decides whether a question is already covered by the profile, a saved question or an earlier wording. AI merges now remember the new wording, so it gets the saved answer next time; wordings that differ in country, number, time or polarity stay separate. Saved questions list their other wordings under **Also asked as**, each with a **Separate** button. Dismissed questions stay dismissed

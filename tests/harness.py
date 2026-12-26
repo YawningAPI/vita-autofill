@@ -44,6 +44,11 @@ window.addEventListener('submit', e => {
 }, true);
 """
 
+def read(path):
+    with open(os.path.join(ROOT, path), encoding='utf-8') as fh:
+        return fh.read()
+
+
 # The trailing 0 matters: a function as the last value would be called and awaited.
 STUB = """
 window.__store = %s; window.__msgs = []; window.__ls = [];
@@ -62,18 +67,13 @@ window.__store = %s; window.__msgs = []; window.__ls = [];
     return { success: false };
   };
   window.chrome = { storage: { local: area, sync: area, session: area, onChanged: { addListener() {} } },
-    runtime: { lastError: null, id: 'test', getURL: x => x,
+    runtime: { lastError: null, id: 'test', getURL: x => x, getManifest: () => (%s),
       onMessage: { addListener: f => __ls.push(f), hasListener: () => false },
       sendMessage: (m, cb) => { __msgs.push(m); const p = reply(m); if (cb) p.then(cb); return p; } } };
   window.__send = m => new Promise(r => __ls.forEach(f => f(m, {}, r)));
 })();
 0;
-"""
-
-
-def read(path):
-    with open(os.path.join(ROOT, path), encoding='utf-8') as fh:
-        return fh.read()
+""".replace('(%s)', f"({read('manifest.json')})")
 
 
 def script_list(path):

@@ -1,4 +1,4 @@
-// Service worker — Vita v2.0
+// Service worker — Vita
 // All AI API calls live here (content scripts are CORS-blocked from external APIs).
 
 import { callAI, testConnection, getOllamaModels, getGeminiModels, getOpenAIModels, getCustomModels,

@@ -4,6 +4,8 @@
 
 A Chrome extension that fills in job applications and learns from each one. It fills the page you are on, then stops. You check it and submit it yourself.
 
+**Vita is in beta.** Check every field before you submit. Current version: see the [changelog](CHANGELOG.md).
+
 ![Vita beside an application form it has just filled](docs/images/autofill.png)
 
 ## How it learns
@@ -31,4 +33,4 @@ Your data stays in Chrome's extension storage, apart from what goes into the for
 
 ## License
 
-[AGPL-3.0](LICENSE). A modified version of AutoApplyMax, changed since September 2026. See the [changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md).
+[AGPL-3.0](LICENSE). A modified version of AutoApplyMax, changed since September 2026. See the [contributing guide](CONTRIBUTING.md).

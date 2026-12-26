@@ -1584,3 +1584,6 @@ function setupResumeUpload() {
     }
   });
 }
+
+// The manifest is the only place the version is set.
+document.getElementById('app-version').textContent = chrome.runtime.getManifest().version_name;

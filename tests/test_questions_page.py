@@ -1,4 +1,6 @@
-from harness import case, main, open_full_page
+import json
+
+from harness import case, main, open_full_page, read
 
 
 def options(p, sel):
@@ -22,6 +24,12 @@ def t(b):
     p.select_option('[data-ab-select="over_18"]', '', force=True)
     p.wait_for_timeout(300)
     assert bank(p, 'over_18') == ''
+
+
+@case('the version shown comes from the manifest')
+def t_version(b):
+    p = open_full_page(b)
+    assert p.text_content('#app-version') == json.loads(read('manifest.json'))['version_name']
 
 
 @case('Other allows custom text, which is shown again later')
