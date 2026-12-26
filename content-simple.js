@@ -2461,7 +2461,7 @@ function fillEEODecline(container) {
 // low-confidence queue are skipped (they are surfaced with a suggestion there).
 /** Does the profile or a saved question already cover this one? */
 function isKnownQuestion(f, label, bank, profile) {
-  if (vitaFindQuestion(label, bank, { eeo: true })) return true;
+  if (vitaFindQuestion(label, bank, { eeo: true, pending: true })) return true;
   try {
     const cls = vitaClassifyField({ el: f.el, label, options: f.options || [], type: f.type === 'yes_no' ? 'radio' : f.type || 'text' });
     if (['profile', 'place', 'phoneCode'].includes(cls.kind)) return true;
@@ -3592,6 +3592,8 @@ async function fillUnknownPage(runId) {
       }
     } else if (usedWholeForm) {
       await verifyExperienceDescriptions();
+      // Employer questions never go to the AI, so saved answers are filled here.
+      filledThisStep += await runLabelPass();
     }
     loopFilledTotal += filledThisStep;
 

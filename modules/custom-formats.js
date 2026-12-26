@@ -79,6 +79,11 @@
         el = findFieldByLabel(container, mapping.label);
       }
       if (!el || !el.offsetParent) continue;
+      // Answers the AI once gave to an employer's own question are not replayed.
+      if (mapping.customValue && typeof vitaIsScreeningQuestion === 'function') {
+        const type = el.tagName === 'SELECT' ? 'select' : el.tagName === 'TEXTAREA' ? 'textarea' : el.type || 'text';
+        if (vitaIsScreeningQuestion({ el, type, label: (typeof vitaReadLabel === 'function' && vitaReadLabel(el).label) || mapping.label || '', section: vitaSectionFor(el), options: [] })) continue;
+      }
       // Never overwrite what's there (the user's own answer or an earlier pass).
       if (el.dataset.vitaFilled || el.dataset.vitaSkipped === '1') continue;
       if (el.tagName === 'SELECT' ? el.selectedIndex > 0 : String(el.value || '').trim()) continue;

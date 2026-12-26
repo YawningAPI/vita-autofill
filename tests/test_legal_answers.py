@@ -52,9 +52,19 @@ def t3(b):
         assert got['q'] == want, (auth, sp, got)
 
 
+@case('a country named only in the heading blocks the answer')
+def t_heading(b):
+    html = '<fieldset><legend>Working in the United States</legend>' + field('Do you have a valid work permit?', 'q') + '</fieldset>'
+    p = open_page(b, html, profile=dict(PROFILE, workRegion='uk', visaType='uk_citizen', legallyAuthorized='yes',
+                  answerBank=[dict(id='nq_1', question='Do you have a valid work permit?', answer='yes')]))
+    start(p)
+    wait_idle(p)
+    assert values(p)['q'] == '', values(p)
+
+
 @case('AI is not asked for nationality or unset legal answers')
 def t9(b):
-    p = open_page(b, field('Nationality', 'n') + select(LEGAL[0], 'a', YN) + '<label for="w">Why this job?</label><textarea id="w"></textarea>',
+    p = open_page(b, field('Nationality', 'n') + select(LEGAL[0], 'a', YN) + field('Degree classification', 'w'),
                   profile=dict(PROFILE, aiConfig={'enabled': True, 'provider': 'openai'}))
     p.evaluate("""() => { const send = chrome.runtime.sendMessage; window.__asked = [];
         chrome.runtime.sendMessage = (m, cb) => { if (!m || !/Autofill/.test(m.type)) return send(m, cb);
@@ -63,7 +73,7 @@ def t9(b):
     start(p)
     wait_idle(p)
     asked = ' | '.join(p.evaluate('__asked'))
-    assert 'Why this job' in asked and 'Nationality' not in asked and 'authorized' not in asked, asked
+    assert 'Degree classification' in asked and 'Nationality' not in asked and 'authorized' not in asked, asked
     assert 'Nationality' in panel_text(p), panel_text(p)
 
 

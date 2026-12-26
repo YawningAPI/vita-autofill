@@ -184,7 +184,7 @@
   function addNewQuestions(bank, questions, extra) {
     let added = 0;
     for (const q of (questions || [])) {
-      if (!q.question || vitaFindQuestion(q.question, bank, { eeo: true })) continue;
+      if (!q.question || vitaFindQuestion(q.question, bank, { eeo: true, pending: true })) continue;
       bank.push({ ...q, ...extra, status: 'needs_review', updatedAt: Date.now() });
       added++;
     }
@@ -281,7 +281,9 @@
     if (same) {
       Object.assign(same, { answer: same.type === 'yes_no' && /^(yes|no)$/i.test(ansStr) ? ansStr.toLowerCase() : ansStr, status: promotedEntry.status, updatedAt: Date.now() });
       vitaAddWording(same, item.label || item.question);
+      vitaDropPending(bank, item.label || item.question);
     } else {
+      vitaDropPending(bank, promotedEntry.question);
       bank.push(promotedEntry);
     }
     await saveAnswerBank(bank);
@@ -336,7 +338,9 @@
     if (same) {
       Object.assign(same, { answer: same.type === 'yes_no' && /^(yes|no)$/i.test(ansStr) ? ansStr.toLowerCase() : ansStr, status: entry.status, updatedAt: Date.now() });
       vitaAddWording(same, item.label || item.question);
+      vitaDropPending(bank, item.label || item.question);
     } else {
+      vitaDropPending(bank, entry.question);
       bank.push(entry);
     }
     await saveAnswerBank(bank);

@@ -82,7 +82,7 @@ def t5(b):
 @case('an AI answer that arrives after Stop and Start is thrown away')
 def t6(b):
     ai = dict(PROFILE, aiConfig={'enabled': True, 'provider': 'openai'})
-    p = open_page(b, '<div><label for="q">Why do you want this job?</label><textarea id="q"></textarea></div>', profile=ai)
+    p = open_page(b, '<div><label for="q">Degree classification</label><input id="q"></div>', profile=ai)
     p.evaluate("""() => { const send = chrome.runtime.sendMessage; window.__calls = 0;
         chrome.runtime.sendMessage = (m, cb) => {
           if (!m || m.type !== 'generateWholeFormAutofill') return send(m, cb);

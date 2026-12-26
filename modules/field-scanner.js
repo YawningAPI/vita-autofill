@@ -625,9 +625,29 @@
     return '';
   }
 
-  /** A fact only the user can give, and they haven't: never sent to the AI. */
+  // The employer's own questions. Only the user answers these: Vita fills one
+  // from a saved answer or leaves it blank, and the AI never writes it.
+  const HISTORY_RE = /\b(work|employment|professional)\s+(history|experience)\b|\beducation\b|\bqualifications?\b/i;
+  const SCREENING_SECTION_RE = /\b(pre-?\s?)?screening\b|\bknock-?\s?out\b|\b(additional|application|custom|supplement(al|ary)|job[-\s]specific|role[-\s]specific)\s+questions?\b/i;
+  const ASKS_RE = /\?\s*\*?\s*$|^(are|do|does|did|have|has|had|can|could|will|would|is|were|what|which|when|where|who|how|if|please|select|rate|confirm|list|i\s+(am|have|confirm|agree|understand|can|will))\b/i;
+  function isScreeningQuestion(field, known) {
+    const cls = known || classifyField(field);
+    if (cls.kind === 'custom' || cls.kind === 'refused') return true;
+    if (cls.kind !== 'unknown') return false;
+    if (SCREENING_SECTION_RE.test(field.section || '')) return true;
+    if (HISTORY_RE.test(field.section || '')) return false;
+    return ASKS_RE.test(clean(field.label)) || ['textarea', 'contenteditable', 'radio', 'checkbox', 'checkbox-group'].includes(field.type);
+  }
+
+  /** A work-permission field whose surroundings, not its label, name a country
+   *  the user's status doesn't cover. */
+  const otherCountryAround = (f, profile) => !!f.el && !vitaCountriesIn(f.label).size && vitaLegalCountryMismatch(f.el, profile);
+
+  /** For the user to answer, not the AI: an employer's own question, or a
+   *  fact about them that they haven't given. */
   function isUnansweredFact(field, profile, bank) {
     const cls = classifyField(field);
+    if (isScreeningQuestion(field, cls) || otherCountryAround(field, profile)) return true;
     if (!['place', 'yesno', 'standard', 'rtw', 'refused'].includes(cls.kind)) return false;
     return !answerFor(cls, field, profile, bank) && !matchBankAnswer(field.label, bank);
   }
@@ -855,16 +875,16 @@
         }
         source = 'profile';
       }
-      value = answerFor(cls, f, profile, c.bank);
+      // The country may be named around the field rather than in its label.
+      const abroad = otherCountryAround(f, profile);
+      value = abroad && cls.kind !== 'profile' ? '' : answerFor(cls, f, profile, c.bank);
       if (cls.kind !== 'profile') source = cls.kind === 'standard' ? 'bank' : 'profile';
       if (cls.kind === 'phoneCode' && value) {
         const set = await vitaSetPhoneCountryControl(el, vitaPhoneParts(profile));
         if (set) { markFilled(el); filled++; record(f, { key, status: 'filled', source, value }); } else { bumpTries(el); f.reason = 'no option for this code'; pending.push(f); }
         continue;
       }
-      // The country may be named around the field rather than in its label.
-      const elsewhere = !vitaCountriesIn(f.label).size && vitaLegalCountryMismatch(el, profile);
-      if (!value && !elsewhere) {
+      if (!value && !abroad) {
         const hit = matchBankAnswer(f.label, c.bank);
         if (hit) { value = hit.answer; source = 'bank'; key = key === 'unknown' || key === 'custom' ? `bank:${hit.id}` : key; }
       }
@@ -922,6 +942,7 @@
     vitaOptionChooser: optionChooser,
     vitaAnswerFor: answerFor,
     vitaIsUnansweredFact: isUnansweredFact,
+    vitaIsScreeningQuestion: isScreeningQuestion,
     vitaFillField: fillField,
     vitaFillTextAndVerify: fillTextAndVerify,
     vitaLabelPass: labelPass,

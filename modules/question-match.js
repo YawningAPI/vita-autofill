@@ -57,13 +57,15 @@
   const wordings = q => [...confirmed(q), ...list(q.pendingAliases)];
 
   /** The saved question that asks what `label` asks, or null: { q, score }.
-   *  opts.answered: only answered ones. opts.eeo: include voluntary questions. */
+   *  opts.answered: only answered ones. opts.eeo: include voluntary questions.
+   *  opts.pending: also match unconfirmed AI wordings. Only for skipping
+   *  repeats, never for reading or saving an answer. */
   function findQuestion(label, saved, opts) {
     const o = opts || {};
     let best = null, top = 0;
     for (const q of saved || []) {
       if (!q || (o.answered && !String(q.answer || '').trim()) || (!o.eeo && isEeo(q))) continue;
-      for (const w of o.answered ? confirmed(q) : wordings(q)) {
+      for (const w of o.pending ? wordings(q) : confirmed(q)) {
         const s = score(label, w);
         if (s > top) { top = s; best = q; }
       }
@@ -82,6 +84,11 @@
     const key = pending ? 'pendingAliases' : 'aliases';
     q[key] = [...list(q[key]), t].slice(-MAX_ALIASES);
     return true;
+  }
+
+  /** The user answered this wording directly, so nothing is left to confirm. */
+  function dropPending(bank, text) {
+    for (const q of bank) if (q.pendingAliases) q.pendingAliases = q.pendingAliases.filter(w => plain(w) !== plain(text));
   }
 
   // Built-in questions are looked up by id, so they are never merged away.
@@ -130,7 +137,7 @@
   function pruneQueue(queue, bank) {
     const kept = [];
     for (const item of queue || []) {
-      if (findQuestion(item.label, bank, { eeo: true }) || findQuestion(item.label, kept, { eeo: true })) continue;
+      if (findQuestion(item.label, bank, { eeo: true, pending: true }) || findQuestion(item.label, kept, { eeo: true })) continue;
       kept.push(item);
     }
     return kept;
@@ -168,7 +175,7 @@
   }
 
   Object.assign(g, {
-    vitaTokens: tokens, vitaFindQuestion: findQuestion, vitaCanMergeQuestions: canMerge, vitaAddWording: addWording,
+    vitaTokens: tokens, vitaFindQuestion: findQuestion, vitaCanMergeQuestions: canMerge, vitaAddWording: addWording, vitaDropPending: dropPending,
     vitaMergeQuestion: mergeQuestion, vitaMergeProposed: mergeProposed, vitaDedupeBank: dedupeBank, vitaPruneQueue: pruneQueue,
     vitaLoadBank: loadBank, vitaSaveBank: saveBank, vitaDismissQuestions: dismissQuestions,
   });

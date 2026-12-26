@@ -484,7 +484,7 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
   for (const c of (result.canonical || [])) {
     const items = c.sourceNewIds.map(id => newById.get(String(id))).filter(q => q && q.label && !consumed.has(String(q.tempId)));
     let target = answerBank.find(q => q.id === c.matchesExistingId) || null;
-    const found = !target && vitaFindQuestion(c.question, answerBank, { eeo: true });
+    const found = !target && vitaFindQuestion(c.question, answerBank, { eeo: true, pending: true });
     if (found) target = found.q;
     for (const item of items) {
       consumed.add(String(item.tempId));
@@ -497,16 +497,23 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
         summary.merged++;
         continue;
       }
-      const same = vitaFindQuestion(item.label, answerBank, { eeo: true });
+      const same = vitaFindQuestion(item.label, answerBank, { eeo: true, pending: true });
       if (same) { summary.merged++; continue; }
       const clean = vitaCanMergeQuestions(item.label, c.question);
       const q = addQuestion(clean ? c.question : item.label, c, item);
       if (clean) { vitaAddWording(q, item.label, true); target = target || q; }
     }
     if (!target) continue;
+    // Taken before the AI's wording is applied, so it can't vouch for itself.
+    const before = { question: target.question, aliases: [...(target.aliases || [])] };
     // Tidy the wording only while there is no answer that belongs to the old one.
     if (REWRITABLE_ORIGINS.has(target.origin) && !target.answer && c.question && vitaCanMergeQuestions(target.question, c.question)) {
       const old = target.question;
+      // A real rewording: earlier wordings have to be confirmed against it.
+      if (!vitaFindQuestion(c.question, [{ question: old }], { eeo: true })) {
+        target.pendingAliases = [...(target.pendingAliases || []), ...(target.aliases || [])];
+        target.aliases = [];
+      }
       target.question = c.question;
       vitaAddWording(target, old, true);
     }
@@ -517,7 +524,7 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
       const dupe = answerBank.find(q => q.id === dupeId);
       if (!dupe || dupe === target || !answerBank.includes(target)) continue;
       const answers = [target.answer, dupe.answer];
-      const sure = vitaFindQuestion(dupe.question, [{ ...target, pendingAliases: [] }], { eeo: true });
+      const sure = vitaFindQuestion(dupe.question, [before], { eeo: true });
       const outcome = sure ? vitaMergeQuestion(answerBank, target, dupe) : vitaMergeProposed(answerBank, target, dupe);
       if (outcome === 'merged') summary.mergedExisting++;
       if (outcome === 'conflict') summary.conflicts.push({ question: target.question, answers });

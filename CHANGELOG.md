@@ -9,6 +9,9 @@ Vita is in beta, and its version numbers restart here. The 4.x and earlier entri
 The version is set only in `manifest.json` (`version` and `version_name`). Betas are `0.x`; the first stable release will be `1.0.0`.
 
 ### Autofill
+- **Employer questions are yours to answer** - pre-screening and other custom questions are filled only from an answer you saved. They are never sent to the AI to answer, and answers the AI learned earlier are not replayed. Blank ones are listed in the panel and saved for later
+- Fix: saved answers were skipped when whole-form AI filled the page
+- Fix: a work-permission question under a heading that names another country no longer gets your general answer
 - **Questions no longer pile up** (`modules/question-match.js`) - one matcher decides whether a question is already covered by the profile, a saved question or an earlier wording. AI merges remember the new wording, and it gets the saved answer once you confirm it is the same question; wordings that differ in country, number, time or polarity stay separate. Saved questions list their other wordings under **Also asked as**, each with a **Separate** button. Dismissed questions stay dismissed
 - Fix: AI merges were saved to a copy of the question list that was ignored or over the sync size limit, and could overwrite answers saved in the meantime
 - **Label pass on every field** (`modules/field-scanner.js`) - site rules are now a speed-up only: after them, every still-empty field is read by its label and filled from the profile, yes/no answers or saved answers. Covers text, selects, comboboxes, radio and checkbox groups, contenteditable, shadow DOM and same-origin iframes. One label reader (aria-labelledby, own label before a fieldset legend, nearest question text); fields are de-duplicated by element, not label text

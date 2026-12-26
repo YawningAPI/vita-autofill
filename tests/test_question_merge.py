@@ -157,6 +157,25 @@ def t11(b):
     assert not p.evaluate(match, ['Do you have Python experience (10 years)?', 'Do you have Python experience?'])
 
 
+@case('answering a new wording never overwrites an unconfirmed match')
+def t12(b):
+    text = 'Are Saturdays and Sundays OK for you?'
+    p = open_full_page(b, answerBank=[q('nq_1', 'Can you work weekends?', 'yes', pendingAliases=[text])], answerBankVersion=3)
+    p.evaluate("(l) => { __store.learnedQueue = [l]; return promoteLearned('l1', 'no').then(() => 0); }", item('l1', text))
+    got = {x['question']: x['answer'] for x in store(p, 'answerBank') if x.get('origin') == 'learned'}
+    assert got == {'Can you work weekends?': 'yes', text: 'no'}, got
+    assert not next(x for x in store(p, 'answerBank') if x['id'] == 'nq_1')['pendingAliases']
+
+
+@case('a reworded question cannot be used to approve its own merges')
+def t13(b):
+    bank = [q('nq_1', 'Can you work weekends?', aliases=['Can you do weekend work?', 'Is Sunday fine?']), q('nq_2', 'Do you accept arbitration?', 'yes')]
+    page, _ = background(b, dict(canonical=[canon('nq_1', ['l1'], 'Do you accept arbitration?', duplicateExistingIds=['nq_2'])], discarded=[]),
+                         answerBank=bank, learnedQueue=[item('l1', 'Are Saturdays OK?')])
+    saved = {x['id']: x for x in store(page, 'answerBank')}
+    assert saved['nq_1']['answer'] == '' and saved['nq_2']['answer'] == 'yes' and saved['nq_1']['aliases'] == [], saved
+
+
 @case('a count and a list are different questions')
 def t9(b):
     p = open_page(b, '<p></p>')
