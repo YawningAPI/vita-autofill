@@ -489,9 +489,11 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
     for (const item of items) {
       consumed.add(String(item.tempId));
       // The AI's match counts only if both ask about the same country, number,
-      // time and polarity. Otherwise the question stays separate.
-      if (target && vitaCanMergeQuestions(item.label, target.question)) {
-        vitaAddWording(target, item.label);
+      // time and polarity. Otherwise the question stays separate. The user
+      // confirms the wording before it gets the saved answer.
+      const eeo = target && !!(target.eeo || target.category === 'eeo');
+      if (target && eeo === !!item.eeo && vitaCanMergeQuestions(item.label, target.question)) {
+        vitaAddWording(target, item.label, true);
         summary.merged++;
         continue;
       }
@@ -499,14 +501,14 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
       if (same) { summary.merged++; continue; }
       const clean = vitaCanMergeQuestions(item.label, c.question);
       const q = addQuestion(clean ? c.question : item.label, c, item);
-      if (clean) { vitaAddWording(q, item.label); target = target || q; }
+      if (clean) { vitaAddWording(q, item.label, true); target = target || q; }
     }
     if (!target) continue;
     // Tidy the wording only while there is no answer that belongs to the old one.
     if (REWRITABLE_ORIGINS.has(target.origin) && !target.answer && c.question && vitaCanMergeQuestions(target.question, c.question)) {
       const old = target.question;
       target.question = c.question;
-      vitaAddWording(target, old);
+      vitaAddWording(target, old, true);
     }
     if (target.type === 'select' && !(target.options || []).length && c.options.length) target.options = c.options;
     if (!target.priority) target.priority = c.priority;
@@ -515,7 +517,8 @@ async function handleNormalizeQuestions({ source, newQuestions, aiConfig }) {
       const dupe = answerBank.find(q => q.id === dupeId);
       if (!dupe || dupe === target || !answerBank.includes(target)) continue;
       const answers = [target.answer, dupe.answer];
-      const outcome = vitaMergeQuestion(answerBank, target, dupe);
+      const sure = vitaFindQuestion(dupe.question, [{ ...target, pendingAliases: [] }], { eeo: true });
+      const outcome = sure ? vitaMergeQuestion(answerBank, target, dupe) : vitaMergeProposed(answerBank, target, dupe);
       if (outcome === 'merged') summary.mergedExisting++;
       if (outcome === 'conflict') summary.conflicts.push({ question: target.question, answers });
     }

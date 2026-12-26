@@ -31,8 +31,9 @@
 
   /** Differences that always make two wordings separate questions. */
   function facets(text) {
-    const t = String(text || '').replace(/\([^)]*\)/g, ' ');
-    return [[...g.vitaCountriesIn(t)].sort().join(), (t.match(/\d+/g) || []).sort().join(), NEGATIVE.test(t), g.vitaIsAdverseQuestion(t), FUTURE.test(t), eeoTopic(t)].join('|');
+    const t = String(text || ''); // brackets count: "(in the US)" changes the question
+    const numbers = t.replace(/\(e\.g\.[^)]*\)/gi, ' ').match(/\d+/g); // except in examples
+    return [[...g.vitaCountriesIn(t)].sort().join(), (numbers || []).sort().join(), NEGATIVE.test(t), g.vitaIsAdverseQuestion(t), FUTURE.test(t), eeoTopic(t)].join('|');
   }
   const canMerge = (a, b) => facets(a) === facets(b);
 
@@ -49,32 +50,37 @@
     return Math.max((2 * shared) / (x.size + y.size), cover);
   }
 
-  const wordings = q => [q.question || q.label, ...(Array.isArray(q.aliases) ? q.aliases : [])].filter(Boolean);
+  // pendingAliases were matched by the AI, from text a web page supplied. They
+  // stop repeats, but get no answer until the user confirms them.
+  const list = v => (Array.isArray(v) ? v : []);
+  const confirmed = q => [q.question || q.label, ...list(q.aliases)].filter(Boolean);
+  const wordings = q => [...confirmed(q), ...list(q.pendingAliases)];
 
   /** The saved question that asks what `label` asks, or null: { q, score }.
    *  opts.answered: only answered ones. opts.eeo: include voluntary questions. */
-  function findQuestion(label, list, opts) {
+  function findQuestion(label, saved, opts) {
     const o = opts || {};
     let best = null, top = 0;
-    for (const q of list || []) {
+    for (const q of saved || []) {
       if (!q || (o.answered && !String(q.answer || '').trim()) || (!o.eeo && isEeo(q))) continue;
-      for (const w of wordings(q)) {
+      for (const w of o.answered ? confirmed(q) : wordings(q)) {
         const s = score(label, w);
         if (s > top) { top = s; best = q; }
       }
     }
     if (top < 0.6 && o.eeo && eeoTopic(label)) {
-      best = (list || []).find(q => q && /^eeo_/.test(q.id || '') && eeoTopic(q.question) === eeoTopic(label)) || null;
+      best = (saved || []).find(q => q && /^eeo_/.test(q.id || '') && eeoTopic(q.question) === eeoTopic(label)) || null;
       return best && { q: best, score: 0.6 };
     }
     return top >= 0.6 ? { q: best, score: Math.round(top * 100) / 100 } : null;
   }
 
   /** Remember another wording of a question, unless it already matches. */
-  function addWording(q, text) {
+  function addWording(q, text, pending) {
     const t = String(text || '').replace(/\s*[*✱]+\s*$/, '').trim().slice(0, 200);
     if (!t || wordings(q).some(w => score(t, w) >= 0.6)) return false;
-    q.aliases = [...(q.aliases || []), t].slice(-MAX_ALIASES);
+    const key = pending ? 'pendingAliases' : 'aliases';
+    q[key] = [...list(q[key]), t].slice(-MAX_ALIASES);
     return true;
   }
 
@@ -94,8 +100,17 @@
       keep.answer = keep.type === 'yes_no' ? theirs.toLowerCase() : theirs;
       keep.status = dupe.status || 'answered';
     }
-    wordings(dupe).forEach(w => addWording(keep, w));
+    confirmed(dupe).forEach(w => addWording(keep, w));
+    list(dupe.pendingAliases).forEach(w => addWording(keep, w, true));
     keep.updatedAt = Date.now();
+    bank.splice(bank.indexOf(dupe), 1);
+    return 'merged';
+  }
+
+  /** A merge only the AI proposes: never moves an answer, wording stays pending. */
+  function mergeProposed(bank, keep, dupe) {
+    if (isBuiltIn(dupe) || String(dupe.answer || '').trim() || isEeo(keep) !== isEeo(dupe) || !canMerge(keep.question, dupe.question)) return '';
+    wordings(dupe).forEach(w => addWording(keep, w, true));
     bank.splice(bank.indexOf(dupe), 1);
     return 'merged';
   }
@@ -154,7 +169,7 @@
 
   Object.assign(g, {
     vitaTokens: tokens, vitaFindQuestion: findQuestion, vitaCanMergeQuestions: canMerge, vitaAddWording: addWording,
-    vitaMergeQuestion: mergeQuestion, vitaDedupeBank: dedupeBank, vitaPruneQueue: pruneQueue,
+    vitaMergeQuestion: mergeQuestion, vitaMergeProposed: mergeProposed, vitaDedupeBank: dedupeBank, vitaPruneQueue: pruneQueue,
     vitaLoadBank: loadBank, vitaSaveBank: saveBank, vitaDismissQuestions: dismissQuestions,
   });
 })();

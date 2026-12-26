@@ -13,7 +13,7 @@ A Chrome extension that fills in job applications and learns from each one. It f
 - **New questions:** when a form asks something Vita hasn't seen, it saves the question for you. Answer it once and Vita can reuse the answer.
 - **AI answers:** AI can answer new questions from your profile. If it isn't sure, it leaves the field blank and saves its suggestion for you to check.
 - **Custom job pages:** on sites without built-in rules, AI works out the form. Vita remembers the fields it was confident about for your next visit.
-- **Better question list:** AI can suggest questions to prepare for from your resume, and merges duplicates.
+- **Better question list:** AI can suggest questions to prepare for from your resume, and spots duplicates for you to confirm.
 
 ![New questions saved from job forms, one with an AI suggestion to check](docs/images/learning.png)
 

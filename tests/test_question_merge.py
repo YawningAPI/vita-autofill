@@ -76,14 +76,23 @@ def t2(b):
     assert len(store(p, 'learnedQueue')) == 12, len(store(p, 'learnedQueue'))
 
 
-@case('a reworded question merges, and the new wording is answered next time')
+@case('a reworded question merges, and is answered once the user confirms it')
 def t3(b):
     bank = [q('nq_1', 'Can you work weekends?', 'Every other week')]
     page, s = background(b, dict(canonical=[canon('nq_1', ['l1'], 'Can you work weekends?')], discarded=[]),
                          answerBank=bank, learnedQueue=[item('l1', 'Are Saturdays and Sundays OK for you?')])
     saved = store(page, 'answerBank')
     assert s['merged'] == 1 and s['added'] == 0 and len(saved) == 1 and saved[0]['answer'] == 'Every other week', (s, saved)
-    assert saved[0]['aliases'] == ['Are Saturdays and Sundays OK for you?'] and store(page, 'learnedQueue') == []
+    text = 'Are Saturdays and Sundays OK for you?'
+    assert saved[0]['pendingAliases'] == [text] and not saved[0].get('aliases') and store(page, 'learnedQueue') == []
+    p = open_page(b, field(text, 'a'), profile=dict(PROFILE, answerBank=saved))
+    start(p)
+    wait_idle(p)
+    assert values(p)['a'] == '' and not store(p, 'learnedQueue')
+    p = open_full_page(b, answerBank=saved, answerBankVersion=3)
+    p.evaluate("document.querySelector('[data-ab-confirm]').click()")
+    p.wait_for_timeout(300)
+    saved = store(p, 'answerBank')
     p = open_page(b, field('Are Saturdays and Sundays OK for you?', 'a'), profile=dict(PROFILE, answerBank=saved))
     start(p)
     wait_idle(p)
@@ -99,7 +108,7 @@ def t4(b):
     reply = dict(canonical=[canon(t, [f'l{i}'], next(x['question'] for x in bank if x['id'] == t)) for i, (t, _) in enumerate(new)], discarded=[])
     page, s = background(b, reply, answerBank=bank, learnedQueue=[item(f'l{i}', w) for i, (_, w) in enumerate(new)])
     saved = store(page, 'answerBank')
-    assert s['merged'] == 0 and s['added'] == 4 and not any(x.get('aliases') for x in saved), (s, saved)
+    assert s['merged'] == 0 and s['added'] == 4 and not any(x.get('aliases') or x.get('pendingAliases') for x in saved), (s, saved)
     assert [x['question'] for x in saved[4:]] == [w for _, w in new] and not any(x['answer'] for x in saved[4:])
 
 
@@ -110,7 +119,7 @@ def t5(b):
                          during="__store.answerBank.find(x => x.id === 'nq_2').answer = 'Vim';",
                          answerBank=bank, learnedQueue=[item('l1', 'Are Saturdays and Sundays OK for you?')])
     saved = page.evaluate('vitaLoadBank()')
-    assert [x['id'] for x in saved] == ['nq_1', 'nq_2'] and saved[1]['answer'] == 'Vim' and saved[0]['aliases'], saved
+    assert [x['id'] for x in saved] == ['nq_1', 'nq_2'] and saved[1]['answer'] == 'Vim' and saved[0]['pendingAliases'], saved
 
 
 @case('questions the AI ignores are kept, and are not sent forever')
@@ -130,6 +139,22 @@ def t7(b):
     mine = {x['id']: x['answer'] for x in store(p, 'answerBank') if x['id'].startswith('nq_')}
     assert sorted(mine.values()) == ['5', 'MySQL', 'Postgres'], mine
     assert [x['id'] for x in store(p, 'learnedQueue')] == ['l2']
+
+
+@case('the AI cannot move an answer between saved questions')
+def t10(b):
+    bank = [q('nq_1', 'Can you work weekends?'), q('nq_2', 'Do you accept the arbitration terms?', 'yes')]
+    page, s = background(b, dict(canonical=[canon('nq_1', ['l1'], 'Can you work weekends?', duplicateExistingIds=['nq_2'])], discarded=[]),
+                         answerBank=bank, learnedQueue=[item('l1', 'Are Saturdays OK?')])
+    assert [x['answer'] for x in store(page, 'answerBank')] == ['', 'yes'] and s['mergedExisting'] == 0
+
+
+@case('a country in brackets makes it another question')
+def t11(b):
+    p = open_page(b, '<p></p>')
+    match = "([a, b]) => !!vitaFindQuestion(a, [{ id: 'x', question: b, answer: 'yes' }], { answered: true })"
+    assert not p.evaluate(match, ['Are you authorised to work (in the United States)?', 'Are you authorised to work?'])
+    assert not p.evaluate(match, ['Do you have Python experience (10 years)?', 'Do you have Python experience?'])
 
 
 @case('a count and a list are different questions')

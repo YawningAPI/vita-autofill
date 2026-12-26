@@ -362,12 +362,24 @@
     return bank;
   }
 
+  /** The user agrees an AI-matched wording asks the same question. */
+  async function confirmWording(id, wording) {
+    const bank = (await getAnswerBank()) || [];
+    const q = bank.find(x => x.id === id);
+    if (!q || !(q.pendingAliases || []).includes(wording)) return bank;
+    q.pendingAliases = q.pendingAliases.filter(a => a !== wording);
+    q.aliases = [...(q.aliases || []), wording];
+    await saveAnswerBank(bank);
+    return bank;
+  }
+
   /** Undo a merge: the wording becomes a question of its own again. */
   async function splitWording(id, wording) {
     const bank = (await getAnswerBank()) || [];
     const q = bank.find(x => x.id === id);
-    if (!q || !(q.aliases || []).includes(wording)) return bank;
-    q.aliases = q.aliases.filter(a => a !== wording);
+    if (!q || ![...(q.aliases || []), ...(q.pendingAliases || [])].includes(wording)) return bank;
+    q.aliases = (q.aliases || []).filter(a => a !== wording);
+    q.pendingAliases = (q.pendingAliases || []).filter(a => a !== wording);
     await saveAnswerBank(bank);
     const queue = await getLearnedQueue();
     queue.push({ id: 'learned_' + Date.now().toString(36) + '_split', label: wording, type: q.type || 'text', options: q.options || [], eeo: !!q.eeo,
@@ -405,7 +417,7 @@
     answerBankValue, isDeclineAnswer, migrateBlankDefaults,
     requestAIQuestions, acceptAIQuestions,
     requestGapAnalysis, applyGapResult,
-    getLearnedQueue, promoteLearned, dismissLearned, tidyQuestions, splitWording,
+    getLearnedQueue, promoteLearned, dismissLearned, tidyQuestions, splitWording, confirmWording,
     getLowConfQueue, saveLowConfAnswer, dismissLowConf,
     requestNormalize,
   });

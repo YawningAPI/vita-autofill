@@ -862,7 +862,9 @@
         if (set) { markFilled(el); filled++; record(f, { key, status: 'filled', source, value }); } else { bumpTries(el); f.reason = 'no option for this code'; pending.push(f); }
         continue;
       }
-      if (!value) {
+      // The country may be named around the field rather than in its label.
+      const elsewhere = !vitaCountriesIn(f.label).size && vitaLegalCountryMismatch(el, profile);
+      if (!value && !elsewhere) {
         const hit = matchBankAnswer(f.label, c.bank);
         if (hit) { value = hit.answer; source = 'bank'; key = key === 'unknown' || key === 'custom' ? `bank:${hit.id}` : key; }
       }

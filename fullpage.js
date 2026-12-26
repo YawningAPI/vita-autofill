@@ -1269,12 +1269,15 @@ function abCard(q) {
     ${control}${abWordings(q)}</div>`;
 }
 
-// Other wordings that get this answer, each removable if merged by mistake.
+// Other wordings of a question. Ones the AI matched wait for a yes.
 function abWordings(q) {
-  if (!(q.aliases || []).length) return '';
-  return `<details style="margin-top:8px;font-size:12px;"><summary>Also asked as (${q.aliases.length})</summary>${q.aliases.map(a => `
-    <div style="display:flex;gap:8px;align-items:center;margin-top:6px;"><span>${escapeHtml(a)}</span>
-      <button class="btn-secondary btn-small" data-ab-split="${escapeHtml(q.id)}" data-wording="${escapeHtml(a)}" aria-label="Separate: ${escapeHtml(a)}">Separate</button></div>`).join('')}</details>`;
+  const row = (a, pending) => `
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;"><span>${escapeHtml(a)}</span>
+      ${pending ? `<button class="btn-primary btn-small" data-ab-confirm="${escapeHtml(q.id)}" data-wording="${escapeHtml(a)}" aria-label="Same question: ${escapeHtml(a)}">Same question</button>` : ''}
+      <button class="btn-secondary btn-small" data-ab-split="${escapeHtml(q.id)}" data-wording="${escapeHtml(a)}" aria-label="Separate: ${escapeHtml(a)}">Separate</button></div>`;
+  const known = q.aliases || [], pending = q.pendingAliases || [];
+  return (pending.length ? `<div style="margin-top:8px;font-size:12px;"><strong>Is this the same question?</strong> AI thinks so. It gets this answer only if you agree.${pending.map(a => row(a, true)).join('')}</div>` : '')
+    + (known.length ? `<details style="margin-top:8px;font-size:12px;"><summary>Also asked as (${known.length})</summary>${known.map(a => row(a, false)).join('')}</details>` : '');
 }
 
 function getOpenGroups() {
@@ -1323,7 +1326,7 @@ function renderAnswerBank() {
       lowconf.length + learnedReq.length + req.length, reqOpen) +
     abGroup('Non-Priority', '⚪', learnedNonp.map(learnedCard).join('') + nonp.map(abCard).join(''),
       learnedNonp.length + nonp.length, nonpOpen) +
-    abGroup('Answered', '✅', ans.map(abCard).join(''), ans.length, ansOpen);
+    abGroup('Answered', '✅', ans.map(abCard).join(''), ans.length, ansOpen || ans.some(q => (q.pendingAliases || []).length));
 
   renderLearned();
 }
@@ -1447,6 +1450,13 @@ document.getElementById('ab-groups')?.addEventListener('click', async e => {
     if (typeof getLearnedQueue === 'function') learnedCache = await getLearnedQueue();
     renderAnswerBank();
     renderLearned();
+    return;
+  }
+  const same = e.target.closest('[data-ab-confirm]');
+  if (same) {
+    answerBankCache = await confirmWording(same.dataset.abConfirm, same.dataset.wording);
+    fpFlashSaved('Wording saved');
+    renderAnswerBank();
     return;
   }
   const split = e.target.closest('[data-ab-split]');
